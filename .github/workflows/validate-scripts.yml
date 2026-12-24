@@ -1,0 +1,96 @@
+name: Validate Scripting scripts
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Validate scripting-repo.json and script metadata
+        run: |
+          python3 - <<'PY'
+          import json, re, sys
+          from pathlib import Path
+
+          root = Path(".")
+          manifest = json.loads((root / "scripting-repo.json").read_text(encoding="utf-8"))
+          assert manifest.get("schemaVersion") == 1, "schemaVersion must be 1"
+          scripts = manifest.get("scripts") or []
+          assert scripts, "scripts must be a non-empty array"
+
+          seen = set()
+          errors = []
+          slug_re = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+          semver_re = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
+          tags_re = re.compile(r"^[a-z0-9-]{1,24}$")
+
+          for item in scripts:
+              slug = item.get("slug", "")
+              path = item.get("path", "")
+              if slug in seen:
+                  errors.append(f"duplicate slug: {slug}")
+              seen.add(slug)
+              if not slug_re.fullmatch(slug) or not (2 <= len(slug) <= 48):
+                  errors.append(f"invalid slug: {slug}")
+              tags = item.get("tags") or []
+              if len(tags) > 8 or any(not tags_re.fullmatch(str(t)) for t in tags):
+                  errors.append(f"{slug}: invalid tags")
+              project = root / path
+              meta_path = project / "script.json"
+              if not meta_path.is_file():
+                  errors.append(f"{slug}: missing {path}/script.json")
+                  continue
+              meta = json.loads(meta_path.read_text(encoding="utf-8"))
+              for key in ("name", "icon", "color"):
+                  if not isinstance(meta.get(key), str) or not meta.get(key).strip():
+                      errors.append(f"{slug}: missing {key}")
+              if not semver_re.fullmatch(str(meta.get("version", ""))):
+                  errors.append(f"{slug}: invalid SemVer version {meta.get('version')!r}")
+              desc = meta.get("description") or (meta.get("localizedDescriptions") or {}).get("en")
+              if not isinstance(desc, str) or not desc.strip():
+                  errors.append(f"{slug}: missing description / localizedDescriptions.en")
+              entry = meta.get("entry") or "index.tsx"
+              if not (project / entry).is_file():
+                  errors.append(f"{slug}: missing entry file {entry}")
+              perms = meta.get("permissions", [])
+              if not isinstance(perms, list):
+                  errors.append(f"{slug}: permissions must be an array")
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"Validated {len(scripts)} script(s): {', '.join(sorted(seen))}")
+          PY
+
+      - name: Build .scripting archives
+        run: |
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+
+          root = Path(".")
+          dist = root / "dist"
+          dist.mkdir(exist_ok=True)
+          manifest = json.loads((root / "scripting-repo.json").read_text(encoding="utf-8"))
+          for item in manifest["scripts"]:
+              project = root / item["path"]
+              target = dist / f"{item['slug']}.scripting"
+              with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+                  for p in sorted(project.rglob("*")):
+                      if p.is_file() and p.name != ".DS_Store":
+                          z.write(p, p.relative_to(project).as_posix())
+              print(f"built {target} ({target.stat().st_size} bytes)")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripting-packages
+          path: dist/*.scripting
+          if-no-files-found: error
