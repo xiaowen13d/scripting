@@ -87,18 +87,18 @@ function drawActivityRings(ctx: any, size: any, ox = 0, oy = 0): void {
   const cy = oy + size.height / 2
   const base = Math.min(size.width, size.height) / 2
 
-  // 三层圆环，每层的起点角度略有差异，形成错落的亮点
+  // 三层圆环：半径与线宽收在画布内，避免外缘被裁
   const rings = [
-    { r: base * 0.92, color: "rgba(190, 40, 32, 0.65)", angle: -Math.PI * 0.96, dot: "#FF3B30" },
-    { r: base * 0.68, color: "rgba(150, 190, 0, 0.65)", angle: -Math.PI * 0.76, dot: "#C6FF00" },
-    { r: base * 0.44, color: "rgba(0, 130, 160, 0.8)", angle: -Math.PI * 0.56, dot: "#00D8E8" },
+    { r: base * 0.80, color: "rgba(190, 40, 32, 0.65)", angle: -Math.PI * 0.96, dot: "#FF3B30" },
+    { r: base * 0.58, color: "rgba(150, 190, 0, 0.65)", angle: -Math.PI * 0.76, dot: "#C6FF00" },
+    { r: base * 0.36, color: "rgba(0, 130, 160, 0.8)", angle: -Math.PI * 0.56, dot: "#00D8E8" },
   ]
 
   ctx.lineCap = "round"
 
   rings.forEach((ring) => {
     ctx.beginPath()
-    ctx.lineWidth = Math.max(1.5, base * 0.18)
+    ctx.lineWidth = Math.max(1.4, base * 0.16)
     ctx.strokeStyle = ring.color
     // 上方留一个缺口，模拟活动圆环的起点
     ctx.arc(cx, cy, ring.r, ring.angle, ring.angle + Math.PI * 2 * 0.88)
@@ -107,7 +107,7 @@ function drawActivityRings(ctx: any, size: any, ox = 0, oy = 0): void {
     // 缺口起点上的高亮点
     ctx.beginPath()
     ctx.fillStyle = ring.dot
-    ctx.arc(cx + Math.cos(ring.angle) * ring.r, cy + Math.sin(ring.angle) * ring.r, Math.max(1.6, base * 0.13), 0, Math.PI * 2)
+    ctx.arc(cx + Math.cos(ring.angle) * ring.r, cy + Math.sin(ring.angle) * ring.r, Math.max(1.4, base * 0.115), 0, Math.PI * 2)
     ctx.fill()
   })
 }
@@ -256,11 +256,17 @@ function drawActionButton(ctx: any, size: any, kind: "arrow" | "run" | "flame", 
 
 type Point = { x: number; y: number; value: number }
 
-function buildPoints(values: number[], width: number, height: number): Point[] {
+function buildPoints(
+  values: number[],
+  width: number,
+  height: number,
+  topRatio = 0.3,
+  bottomRatio = 0.92,
+): Point[] {
   const left = width * 0.06
   const right = width * 0.94
-  const top = height * 0.3
-  const bottom = height * 0.92
+  const top = height * topRatio
+  const bottom = height * bottomRatio
 
   const max = Math.max(...values)
   const min = Math.min(...values)
@@ -302,7 +308,7 @@ function drawTrend(ctx: any, size: any, data: FitnessData): void {
   const height = size.height
   const points = buildPoints(values, width, height)
   const dotRadius = Math.max(2.2, height * 0.055)
-  const labelSize = Math.max(7, height * 0.16)
+  const labelSize = Math.max(6.5, height * 0.125)
 
   /* 1. 曲线下方的红色渐变填充 */
   const gradient = ctx.createLinearGradient(0, height * 0.2, 0, height)
@@ -340,22 +346,50 @@ function drawTrend(ctx: any, size: any, data: FitnessData): void {
     ctx.stroke()
   })
 
-  /* 4. 数值标签 */
+  /* 4. 数值标签：无千分位、贴边留余量、局部低点放下方并做碰撞避让 */
   ctx.font = labelSize
   ctx.fillStyle = "#FFFFFF"
 
-  points.forEach((point) => {
-    const text = formatInt(point.value)
+  const placed: { x0: number; x1: number; y0: number; y1: number }[] = []
+  const collides = (rect: { x0: number; x1: number; y0: number; y1: number }) =>
+    placed.some((p) => rect.x0 < p.x1 && rect.x1 > p.x0 && rect.y0 < p.y1 && rect.y1 > p.y0)
+
+  points.forEach((point, index) => {
+    const text = `${Math.round(point.value)}`
     const metrics = ctx.measureText(text)
-    const textWidth = metrics?.width ?? text.length * labelSize * 0.6
+    const textWidth = metrics?.width ?? text.length * labelSize * 0.58
 
+    const margin = 2
     let x = point.x
-    if (x - textWidth / 2 < 0) x = textWidth / 2
-    if (x + textWidth / 2 > width) x = width - textWidth / 2
+    if (x - textWidth / 2 < margin) x = textWidth / 2 + margin
+    if (x + textWidth / 2 > width - margin) x = width - textWidth / 2 - margin
 
-    let y = point.y - dotRadius - labelSize * 0.75
-    if (y < labelSize * 0.6) y = point.y + dotRadius + labelSize * 0.85
+    const prev = points[index - 1]
+    const next = points[index + 1]
+    const isLocalMin = !!prev && !!next && point.value < prev.value && point.value < next.value
 
+    const above = point.y - dotRadius - labelSize * 0.72
+    const below = point.y + dotRadius + labelSize * 0.82
+    let y = isLocalMin ? below : above
+    if (y < labelSize * 0.55) y = below
+
+    const makeRect = (yy: number) => ({
+      x0: x - textWidth / 2 - 1,
+      x1: x + textWidth / 2 + 1,
+      y0: yy - labelSize * 0.6,
+      y1: yy + labelSize * 0.6,
+    })
+
+    let rect = makeRect(y)
+    if (collides(rect)) {
+      const altY = y === above ? below : above
+      const altRect = makeRect(altY)
+      if (collides(altRect) || altY > height) return
+      y = altY
+      rect = altRect
+    }
+
+    placed.push(rect)
     drawCenteredText(ctx, text, x, y)
   })
 }
@@ -384,10 +418,10 @@ function drawAxis(ctx: any, size: any, count: number): void {
     const x = count <= 1 ? (left + right) / 2 : left + (i * (right - left)) / (count - 1)
     ctx.beginPath()
     ctx.arc(x, cy, radius, 0, Math.PI * 2)
-    ctx.fillStyle = "rgba(255,255,255,0.30)"
+    ctx.fillStyle = "rgba(255,255,255,0.95)"
     ctx.fill()
     ctx.lineWidth = Math.max(0.8, radius * 0.16)
-    ctx.strokeStyle = "rgba(0,0,0,0.35)"
+    ctx.strokeStyle = "rgba(0,0,0,0.25)"
     ctx.stroke()
   }
 }
@@ -402,7 +436,11 @@ function drawMiniTrend(ctx: any, size: any, data: FitnessData, ox = 0, oy = 0): 
 
   const width = size.width
   const height = size.height
-  const points = buildPoints(values, width, height).map((p) => ({ x: p.x + ox, y: p.y + oy, value: p.value }))
+  const points = buildPoints(values, width, height, 0.1, 0.95).map((p) => ({
+    x: p.x + ox,
+    y: p.y + oy,
+    value: p.value,
+  }))
   const dotRadius = Math.max(1.5, height * 0.055)
 
   const gradient = ctx.createLinearGradient(0, oy + height * 0.2, 0, oy + height)
@@ -571,14 +609,14 @@ export function FitnessWidget(props: { data: FitnessData; source?: DataSource })
         return (
           <VStack
             spacing={4 * scale}
-            frame={{ width: width, height: height, alignment: "center" }}
-            widgetBackground={COLORS.background}
             padding={{
               top: 6 * scale,
               bottom: 5 * scale,
               leading: 12 * scale,
               trailing: 12 * scale,
             }}
+            frame={{ width: width, height: height, alignment: "center" }}
+            widgetBackground={COLORS.background}
           >
             {/* 顶部：圆环 + 标题 + 快捷按钮 */}
             <HStack spacing={7 * scale} alignment={"center"} frame={{ height: 40 * scale }}>
@@ -588,10 +626,10 @@ export function FitnessWidget(props: { data: FitnessData; source?: DataSource })
                 draw={(ctx, size) => drawActivityRings(ctx, size)}
               />
               <VStack spacing={0} alignment={"leading"}>
-                <Text font={14 * scale} bold foregroundStyle={COLORS.title} lineLimit={1}>
+                <Text font={15 * scale} bold foregroundStyle={COLORS.title} lineLimit={1}>
                   健身
                 </Text>
-                <Text font={9.5 * scale} bold foregroundStyle={COLORS.subtitle} lineLimit={1}>
+                <Text font={10 * scale} bold foregroundStyle={COLORS.subtitle} lineLimit={1}>
                   近一周趋势
                 </Text>
               </VStack>
@@ -623,7 +661,7 @@ export function FitnessWidget(props: { data: FitnessData; source?: DataSource })
 
                   return (
                     <VStack spacing={2 * scale}>
-                      <TrendChart width={chartWidth} height={chartHeight - axisHeight} data={data} />
+                      <TrendChart width={chartWidth} height={chartHeight - axisHeight - 2 * scale} data={data} />
                       <TimeAxis width={chartWidth} height={axisHeight} data={data} scale={scale} />
                     </VStack>
                   )
@@ -644,6 +682,11 @@ export function FitnessWidget(props: { data: FitnessData; source?: DataSource })
 
 const SMALL_DESIGN = 155
 
+/** Canvas 加粗字体（PingFangSC-Semibold 在 Scripting Canvas 里可正常渲染） */
+function canvasFont(size: number, bold: boolean): any {
+  return bold ? { name: "PingFangSC-Semibold", size: Math.max(1, size) } : Math.max(1, size)
+}
+
 /**
  * 小号组件：整块 Canvas 精确绘制。
  * 坑：Scripting 的 Canvas 在 scale/translate 变换下会丢失文字，
@@ -655,59 +698,81 @@ function drawSmallWidget(ctx: any, size: any, data: FitnessData): void {
   const distance = formatDistance(today?.distance ?? 0)
   const stepsText = formatInt(today?.steps ?? 0)
 
+  /* 背景：上浅下深的微渐变，比纯色更有层次 */
+  const bg = ctx.createLinearGradient(0, 0, 0, size.height)
+  bg.addColorStop(0, "#1F1F23")
+  bg.addColorStop(1, "#121214")
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, size.width, size.height)
+
   const text = (
     str: string,
     x: number,
     y: number,
     font: number,
     color: string,
+    bold = false,
     align: "left" | "center" = "left",
     baseline: "top" | "middle" | "alphabetic" = "top",
   ) => {
-    ctx.font = Math.max(1, font * s)
+    ctx.font = canvasFont(font * s, bold)
     ctx.fillStyle = color
     ctx.textAlign = align
     ctx.textBaseline = baseline
     ctx.fillText(str, x * s, y * s)
   }
 
-  /* 顶部：圆环 + 标题 */
-  drawActivityRings(ctx, { width: 22 * s, height: 22 * s }, 12 * s, 8 * s)
-  text("健身", 40, 7, 12, COLORS.title)
-  text("今日概览", 40, 23, 7.5, COLORS.subtitle)
+  const measure = (str: string): number => {
+    const m = ctx.measureText(str)
+    return (m?.width ?? 0) / s
+  }
 
-  /* 今日步数：主数值（字号随位数自适应） */
-  text("今日步数", 12, 39, 8.5, COLORS.step)
-  const heroFont = Math.min(26, 112 / (0.62 * Math.max(1, stepsText.length)))
-  const heroY = 51
-  text(stepsText, 12, heroY, heroFont, COLORS.trend)
-  ctx.font = Math.max(1, heroFont * s)
-  const heroWidth = ctx.measureText(stepsText)?.width ?? stepsText.length * heroFont * s * 0.62
-  text("步", 12 + heroWidth / s + 3, heroY + heroFont * 0.62, 9.5, COLORS.muted, "left", "middle")
+  /* 顶部：圆环 + 标题 */
+  drawActivityRings(ctx, { width: 24 * s, height: 24 * s }, 12 * s, 8 * s)
+  text("健身", 41, 7, 13, COLORS.title, true)
+  text("今日概览", 41, 24, 8, COLORS.subtitle, true)
+
+  /* 今日步数：圆角卡片 + 大号数值 */
+  const cardX = 12
+  const cardY = 37
+  const cardW = 131
+  const cardH = 44
+  roundedRectPath(ctx, cardX * s, cardY * s, cardW * s, cardH * s, 12 * s)
+  ctx.fillStyle = "rgba(255,255,255,0.07)"
+  ctx.fill()
+
+  text("今日步数", cardX + 10, cardY + 4, 8.5, COLORS.step, true)
+
+  const heroFont = Math.min(20, 92 / (0.6 * Math.max(1, stepsText.length)))
+  const heroY = cardY + cardH - 6
+  text(stepsText, cardX + 10, heroY, heroFont, COLORS.title, true, "left", "alphabetic")
+  ctx.font = canvasFont(heroFont * s, true)
+  const heroWidth = measure(stepsText)
+  text("步", cardX + 10 + heroWidth + 3, heroY - 1, 9, COLORS.muted, true, "left", "alphabetic")
+
+  /* 近 7 天迷你趋势 */
+  text("近一周步数", 12, 85, 7.5, COLORS.subtitle, true)
+  drawMiniTrend(ctx, { width: 131 * s, height: 28 * s }, data, 12 * s, 94 * s)
 
   /* 距离 + 楼层胶囊 */
   const chip = (x: number, kind: IconKind, color: string, value: string, unit: string) => {
-    const y = 86
-    const cw = 62
-    const ch = 20
+    const y = 127
+    const cw = 63.5
+    const ch = 21
     roundedRectPath(ctx, x * s, y * s, cw * s, ch * s, (ch / 2) * s)
     ctx.fillStyle = COLORS.chip
     ctx.fill()
 
-    drawMetricIcon(ctx, { width: 14 * s, height: 14 * s }, kind, color, (x + 3.5) * s, (y + 3) * s)
+    drawMetricIcon(ctx, { width: 15 * s, height: 15 * s }, kind, color, (x + 3.5) * s, (y + 3) * s)
 
-    const valueFont = Math.min(10.5, 36 / (0.62 * (value.length + 1.6)))
-    ctx.font = Math.max(1, valueFont * s)
-    const vw = ctx.measureText(value)?.width ?? value.length * valueFont * s * 0.62
-    text(value, x + 21, y + ch / 2, valueFont, COLORS.title, "left", "middle")
-    text(unit, x + 21 + vw / s + 2, y + ch / 2, 7, COLORS.muted, "left", "middle")
+    const valueFont = Math.min(11, 34 / (0.6 * (value.length + 1.5)))
+    ctx.font = canvasFont(valueFont * s, true)
+    const vw = measure(value)
+    text(value, x + 22, y + ch / 2 + 0.5, valueFont, COLORS.title, true, "left", "middle")
+    text(unit, x + 22 + vw + 2, y + ch / 2 + 0.5, 7, COLORS.muted, false, "left", "middle")
   }
   chip(12, "double", COLORS.distance, distance.value, distance.unit)
-  chip(81, "up", COLORS.flights, formatInt(today?.flights ?? 0), "层")
-
-  /* 近 7 天迷你趋势 */
-  text("近一周步数", 12, 112, 7, COLORS.subtitle)
-  drawMiniTrend(ctx, { width: 131 * s, height: 25 * s }, data, 12 * s, 122 * s)
+  chip(79.5, "up", COLORS.flights, formatInt(today?.flights ?? 0), "层")
 }
 
 export function FitnessSmallWidget(props: { data: FitnessData }) {
