@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "scripts": [
+    {
+      "slug": "fitness-widget",
+      "path": "scripts/fitness-widget",
+      "tags": [
+        "health",
+        "fitness",
+        "widget"
+      ]
+    }
+  ]
+}
