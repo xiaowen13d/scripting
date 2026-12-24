@@ -9,6 +9,15 @@
         "fitness",
         "widget"
       ]
+    },
+    {
+      "slug": "weather-widget",
+      "path": "scripts/weather-widget",
+      "tags": [
+        "weather",
+        "widget",
+        "map"
+      ]
     }
   ]
 }
