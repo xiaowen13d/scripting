@@ -4,20 +4,17 @@
     {
       "slug": "fitness-widget",
       "path": "scripts/fitness-widget",
-      "tags": [
-        "health",
-        "fitness",
-        "widget"
-      ]
+      "tags": ["health", "fitness", "widget"]
     },
     {
       "slug": "weather-widget",
       "path": "scripts/weather-widget",
-      "tags": [
-        "weather",
-        "widget",
-        "map"
-      ]
+      "tags": ["weather", "widget", "map"]
+    },
+    {
+      "slug": "xuipulse",
+      "path": "scripts/xuipulse",
+      "tags": ["server", "3x-ui", "monitor", "widget"]
     }
   ]
 }
