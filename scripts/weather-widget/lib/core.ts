@@ -1,4 +1,5 @@
 import { fetch } from "scripting";
+import { chinaCityCodeForName } from "./cities";
 import { KEYS } from "./keys";
 import { MapStyle, normalizeMapStyle } from "./map";
 
@@ -374,14 +375,31 @@ function extractVarJson<T>(text: string, name: string): T | null {
   return null;
 }
 
-async function fetchChinaText(url: string): Promise<string | null> {
+async function fetchChinaText(url: string, timeout = 8): Promise<string | null> {
   try {
-    const resp = await fetch(url, { timeout: 8, headers: CHINA_HEADERS } as any);
+    const resp = await fetch(url, { timeout, headers: CHINA_HEADERS } as any);
     if (!resp.ok) return null;
     return await resp.text();
   } catch (e) {
     return null;
   }
+}
+
+function chinaAlertTitle(text: string | null, code: string): string | null {
+  const rows = text ? extractVarJson<any>(text, `alarmDZ${code}`)?.w : null;
+  if (!Array.isArray(rows)) return null;
+  const levels = ["蓝色", "黄色", "橙色", "红色"];
+  const now = Date.now();
+  const alerts = rows.flatMap((row: any) => {
+    const name = typeof row?.w5 === "string" ? row.w5.trim() : "";
+    if (!name || /^(Cancel|Expired)$/i.test(String(row?.w14 ?? ""))) return [];
+    const end = typeof row.w15 === "string" ? Date.parse(row.w15.replace(" ", "T") + "+08:00") : NaN;
+    if (Number.isFinite(end) && end <= now) return [];
+    const level = levels.indexOf(row.w7);
+    return [{ title: `${name}${levels[level] ?? ""}预警`, level, priority: /台风|暴雨/.test(name) ? 1 : 0 }];
+  });
+  alerts.sort((a, b) => b.level - a.level || b.priority - a.priority);
+  return alerts[0]?.title ?? null;
 }
 
 /** 中国天气（免 Key）：按城市代码取实况 + 逐小时降水 + 预警 */
@@ -405,12 +423,7 @@ export async function fetchChinaWeather(cityCode: string): Promise<Weather> {
   const windLevel = parseInt(String(sk.WS || "").replace(/[^\d]/g, ""), 10) || 0;
   const rain = parseFloat(sk.rain) || 0;
 
-  const dz = dzText ? extractVarJson<any>(dzText, `cityDZ${code}`) : null;
-  const alarm = dzText ? extractVarJson<any>(dzText, `alarmDZ${code}`) : null;
-  const alerts = (alarm?.w ?? [])
-    .filter((w: any) => w?.w4)
-    .map((w: any) => `${w.w4}${w.w5 || ""}预警`);
-  const alertTitle = alerts[0] ?? null;
+  const alertTitle = chinaAlertTitle(dzText, code);
 
   // 逐小时降水：中国天气为 3 小时步长，线性插值为 1 小时
   let hourData = hourText ? extractVarJson<any>(hourText, "hour3data") : null;
@@ -629,17 +642,14 @@ export function rainNote(weather: Weather | null, now = new Date()): RainNote | 
   const storm = /STORM/.test(weather.skycon);
   const rainWord = snow ? "雪" : "雨";
 
-  // 1) 气象预警优先（恶劣天气）
-  let alertNote: RainNote | null = null;
   if (weather.alertTitle) {
-    const code = weather.alertCode || "";
-    const level = Number(code.slice(-2));
-    const severity: RainNote["severity"] = level >= 3 ? "danger" : "warn";
-    alertNote = {
+    const level = Number((weather.alertCode || "").slice(-2));
+    const precipitation = rainNote({ ...weather, alertTitle: null }, now);
+    return {
       text: weather.alertTitle,
-      detail: "气象部门预警生效中",
+      detail: precipitation?.text ?? "气象部门预警生效中",
       kind: "alert",
-      severity,
+      severity: level >= 3 ? "danger" : "warn",
       icon: "exclamationmark.triangle.fill",
       short: weather.alertTitle,
     };
@@ -663,11 +673,10 @@ export function rainNote(weather: Weather | null, now = new Date()): RainNote | 
       return {
         text,
         detail: [
-          alertNote?.text ?? "",
           end < 0 ? "未来两小时暂无停歇" : `预计 ${clockAfter(end, now)} 前后停`,
         ].filter(Boolean).join(" · "),
-        kind: alertNote ? "alert" : "raining",
-        severity: alertNote ? alertNote.severity : SEVERE_SKYCON.includes(weather.skycon) ? "warn" : "info",
+        kind: "raining",
+        severity: SEVERE_SKYCON.includes(weather.skycon) ? "warn" : "info",
         icon: storm ? "cloud.bolt.rain.fill" : snow ? "cloud.snow.fill" : "cloud.rain.fill",
         short: end < 0 ? `持续 2 小时以上` : `${durationText(end)}后停`,
       };
@@ -712,11 +721,10 @@ export function rainNote(weather: Weather | null, now = new Date()): RainNote | 
       return {
         text,
         detail: [
-          alertNote?.text ?? "",
           stopAt === null ? "请留意后续更新" : stoppingNow ? "雨势正在减弱" : `预计 ${clockAfter(stopAt, now)} 前后停`,
         ].filter(Boolean).join(" · "),
-        kind: alertNote ? "alert" : "raining",
-        severity: alertNote ? alertNote.severity : SEVERE_SKYCON.includes(weather.skycon) ? "warn" : "info",
+        kind: "raining",
+        severity: SEVERE_SKYCON.includes(weather.skycon) ? "warn" : "info",
         icon: storm ? "cloud.bolt.rain.fill" : snow ? "cloud.snow.fill" : "cloud.rain.fill",
         short: stopText === null ? "持续数小时" : stopText,
       };
@@ -762,13 +770,12 @@ export function rainNote(weather: Weather | null, now = new Date()): RainNote | 
     return {
       text: skyText,
       detail: [
-        alertNote?.text ?? "",
         weather.nearestDistance != null && weather.nearestDistance < 5000
           ? `附近 ${Math.round(weather.nearestDistance / 100) * 100} 米有降水`
           : "暂无逐分钟倒计时数据",
       ].filter(Boolean).join(" · "),
-      kind: alertNote ? "alert" : "raining",
-      severity: alertNote ? alertNote.severity : SEVERE_SKYCON.includes(weather.skycon) ? "warn" : "info",
+      kind: "raining",
+      severity: SEVERE_SKYCON.includes(weather.skycon) ? "warn" : "info",
       icon: SEVERE_SKYCON.includes(weather.skycon)
         ? "exclamationmark.triangle.fill"
         : snow
@@ -778,7 +785,7 @@ export function rainNote(weather: Weather | null, now = new Date()): RainNote | 
     };
   }
 
-  return alertNote;
+  return null;
 }
 
 /**
@@ -1060,6 +1067,18 @@ export async function collectData(options?: {
     place = resolvedPlace;
     if (weatherResult.fresh) weather = weatherResult.fresh;
     weatherError = weatherResult.error;
+
+    // 只用本次定位对应的地名补查，不能拿默认北京或旧定位匹配。
+    if (weather && !weatherError && settings.source === "caiyun" && !weather.alertTitle) {
+      const geo = Storage.get<PlaceCache>(KEYS.place);
+      const key = `${point.latitude.toFixed(2)},${point.longitude.toFixed(2)}`;
+      const code = geo?.key === key ? chinaCityCodeForName(geo.name.split(" ")[0]) : null;
+      if (code) {
+        const text = await fetchChinaText(`https://d1.weather.com.cn/dingzhi/${code}.html`, 3);
+        const title = chinaAlertTitle(text, code);
+        if (title) weather = { ...weather, alertTitle: title, alertCode: null };
+      }
+    }
   } else {
     weatherError = "无法获取定位，请先打开 Scripting 允许定位";
   }

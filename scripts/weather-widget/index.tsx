@@ -4,6 +4,7 @@ import {
   HStack,
   Image,
   Link,
+  Label,
   List,
   Navigation,
   NavigationStack,
@@ -74,7 +75,7 @@ function AvatarPreview({ path, emoji }: { path: string | null; emoji: string }) 
   return (
     <ZStack
       frame={{ width: 40, height: 40 }}
-      background="systemGray5"
+      background="secondarySystemGroupedBackground"
       clipShape="capsule"
     >
       {path ? (
@@ -618,6 +619,7 @@ function SettingsView() {
         />
       ) : (
       <List
+        listStyle="insetGroup"
         navigationTitle="天气位置小组件"
         navigationBarTitleDisplayMode="inline"
         toolbar={{
@@ -632,7 +634,11 @@ function SettingsView() {
           header={<Text>天气数据源</Text>}
           footer={
             <Text>
-              三种数据源自由切换：彩云天气（需 Token，有分钟级降水与预警）、中国天气（免 Key，填城市代码）、Open-Meteo（免 Key）。只填当前数据源对应的项即可，其余留空不影响。切换后点「测试数据源连接」验证，再点「保存并刷新」。所有 Key 只保存在本机。
+              {source === "caiyun"
+                ? "Token 仅保存在本机。分钟级降水和预警取决于接口权限。"
+                : source === "china"
+                  ? "无需密钥。天气和预警按所填城市查询。"
+                  : "无需密钥。按当前位置查询天气，不提供气象预警。"}
             </Text>
           }
         >
@@ -649,31 +655,32 @@ function SettingsView() {
             <Text tag={pickTag("china")}>中国天气</Text>
             <Text tag={pickTag("openmeteo")}>Open-Meteo</Text>
           </Picker>
-          <Button
-            title="打开彩云开放平台登录 / 注册"
-            systemImage="safari"
-            buttonStyle="bordered"
-            action={openCaiyunLogin}
-          />
-          <TextField
-            title="彩云天气 Token"
-            value={token}
-            onChanged={(v: string) => { setToken(v); setAuthChecked(false); }}
-            textInputAutocapitalization="never"
-            autocorrectionDisabled={true}
-          />
-          <TextField
-            title="中国天气城市代码"
-            value={chinaCityCode}
-            prompt="9 位代码，如北京 101010100"
-            onChanged={setChinaCityCode}
-          />
-          <Button
-            title={busy ? "正在测试…" : "测试数据源连接"}
-            systemImage={authChecked ? "checkmark.circle.fill" : "key.fill"}
-            buttonStyle="bordered"
-            action={testSource}
-          />
+          {source === "caiyun" ? (
+            <>
+              <TextField
+                title="彩云天气 Token"
+                prompt="输入 Token"
+                value={token}
+                onChanged={(v: string) => { setToken(v); setAuthChecked(false); }}
+                textInputAutocapitalization="never"
+                autocorrectionDisabled={true}
+              />
+              <Button action={openCaiyunLogin}>
+                <Label title="打开彩云开放平台" systemImage="safari" />
+              </Button>
+            </>
+          ) : null}
+          {source === "china" ? (
+            <TextField
+              title="中国天气城市代码"
+              value={chinaCityCode}
+              prompt="9 位代码，如北京 101010100"
+              onChanged={(value: string) => { setChinaCityCode(value); setAuthChecked(false); }}
+            />
+          ) : null}
+          <Button action={testSource} disabled={busy}>
+            <Label title={busy ? "请稍候…" : "测试数据源连接"} systemImage={authChecked ? "checkmark.circle" : "network"} />
+          </Button>
         </Section>
 
         <Section header={<Text>个人资料</Text>}>
@@ -682,48 +689,42 @@ function SettingsView() {
             <VStack alignment="leading" spacing={2}>
               <Text fontWeight="semibold">{name.trim() || "不显示昵称"}</Text>
               <Text font="footnote" foregroundStyle="secondaryLabel">
-                头像与问候语显示在小组件上层；昵称留空时只显示问候语
+                用于桌面小组件
               </Text>
             </VStack>
             <Spacer />
           </HStack>
 
-          <HStack spacing={10}>
-            <Button
-              title="选择并裁剪头像"
-              systemImage="photo.on.rectangle"
-              buttonStyle="bordered"
-              action={pickAvatar}
-            />
-            <Button
-              title="恢复默认"
-              systemImage="arrow.uturn.backward"
-              buttonStyle="bordered"
-              action={clearAvatar}
-            />
+          <Button action={pickAvatar}>
+            <Label title="选择并裁剪头像" systemImage="photo.on.rectangle" />
+          </Button>
+          {avatarPath ? (
+            <Button action={clearAvatar}>
+              <Label title="恢复默认头像" systemImage="arrow.uturn.backward" />
+            </Button>
+          ) : null}
+          <HStack spacing={12}>
+            <Text>昵称</Text>
+            <Spacer />
+            <TextField title="昵称" prompt="选填" value={name} onChanged={setName} />
           </HStack>
-
-          <TextField title="昵称（留空不显示）" value={name} onChanged={setName} />
-          <TextField
-            title="默认 Emoji"
-            value={emoji}
-            onChanged={setEmoji}
-            autocorrectionDisabled={true}
-          />
+          <HStack spacing={12}>
+            <Text>默认表情</Text>
+            <Spacer />
+            <TextField title="默认表情" prompt={DEFAULT_EMOJI} value={emoji} onChanged={setEmoji} autocorrectionDisabled={true} />
+          </HStack>
         </Section>
 
         <Section
           header={<Text>小组件</Text>}
           footer={
             <Text>
-              小组件为上下两层：上层天气与降雨提前提示，下层以当前定位为中心的矢量地图。天气每 5 分钟刷新一次；地图数据来自 OpenStreetMap，同一位置 12 小时内不重复下载，移动到新位置后自动更新。样式修改在点击「保存并刷新」或「完成」后生效。
+              点击「完成」保存设置。自动刷新时间由系统安排。
             </Text>
           }
         >
-          <Button action={refresh}>
-            <Text fontWeight="semibold">
-              {busy ? "正在刷新…" : "保存并刷新天气与位置"}
-            </Text>
+          <Button action={refresh} disabled={busy}>
+            <Label title={busy ? "请稍候…" : "保存并刷新天气与位置"} systemImage="arrow.clockwise" />
           </Button>
           <Picker
             title="地图样式"
@@ -734,30 +735,21 @@ function SettingsView() {
             <Text tag={pickTag("color")}>彩色地图</Text>
             <Text tag={pickTag("gray")}>浅色地图</Text>
           </Picker>
-          <Button
-            title="重新下载地图数据"
-            systemImage="arrow.clockwise"
-            buttonStyle="bordered"
-            action={refreshMap}
-          />
+          <Button action={refreshMap} disabled={busy}>
+            <Label title="重新下载地图数据" systemImage="map" />
+          </Button>
+        </Section>
 
-          <HStack spacing={10}>
-            <Button
-              title="预览小号"
-              buttonStyle="bordered"
-              action={() => preview("systemSmall")}
-            />
-            <Button
-              title="中号"
-              buttonStyle="bordered"
-              action={() => preview("systemMedium")}
-            />
-            <Button
-              title="大号"
-              buttonStyle="bordered"
-              action={() => preview("systemLarge")}
-            />
-          </HStack>
+        <Section header={<Text>预览尺寸</Text>}>
+          <Button action={() => preview("systemSmall")}>
+            <Label title="小号" systemImage="square" />
+          </Button>
+          <Button action={() => preview("systemMedium")}>
+            <Label title="中号" systemImage="rectangle" />
+          </Button>
+          <Button action={() => preview("systemLarge")}>
+            <Label title="大号" systemImage="square.grid.2x2" />
+          </Button>
         </Section>
 
         <Section header={<Text>状态</Text>}>
@@ -767,31 +759,9 @@ function SettingsView() {
         </Section>
 
         <Section header={<Text>使用说明</Text>}>
-          <VStack alignment="leading" spacing={6}>
-            <Text font="footnote">
-              1. 回到桌面长按空白处，添加「Scripting」小组件，选择本脚本。
-            </Text>
-            <Text font="footnote">
-              2. 小组件上层显示天气与下雨提前提示，下层实时地图标注当前定位；天气数据源可切换（彩云 / 中国天气 / Open-Meteo），天气与地图都是每 5 分钟自动刷新一次。
-            </Text>
-            <Text font="footnote">
-              3. 小组件每 5 分钟向系统请求一次刷新；低电量或系统调度时可能稍有延后。
-            </Text>
-            <Text font="footnote">
-              4. 深色模式自动跟随系统，地图与卡片会一起切换。
-            </Text>
-            <Text font="footnote">
-              5. 下雨、雨雪或气象预警时会自动显示「雨还将下 X 分钟 / X 分钟后下雨」；精确到分钟的倒计时需要彩云企业套餐，免费账号会用逐小时数据估算，显示成「约 3 小时后下雨」这样的大概时长。
-            </Text>
-            <Text font="footnote">
-              6. 点「选择并裁剪头像」后，可拖动图片、用滑块或放大/缩小按钮缩放，框选圆形范围作为头像，而不是把整张图压进头像里。
-            </Text>
-            <Text font="footnote">
-              地图样式：「彩色地图」就是效果图那种淡彩底图 —— 米白底、绿色公园、蓝色水系、橙黄色主干道；「浅色地图」颜色更淡、更接近灰白底图。地图由 OpenStreetMap 的道路 / 水系 / 绿地数据绘制，不显示任何地名。
-            </Text>
-            <Text font="footnote">
-              7. 地图数据 © OpenStreetMap 贡献者，按当前位置自动下载并缓存；移动到新位置或点「重新下载地图数据」时会更新，下载失败时沿用上一次的地图。
-            </Text>
+          <VStack alignment="leading" spacing={8}>
+            <Text font="footnote">长按主屏幕空白处，添加「Scripting」小组件，再选择「天气位置小组件」。</Text>
+            <Text font="footnote" foregroundStyle="secondaryLabel">气象预警显示在小组件内。地图数据来自 OpenStreetMap。</Text>
           </VStack>
         </Section>
       </List>

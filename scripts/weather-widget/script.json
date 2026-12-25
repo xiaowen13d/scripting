@@ -2,7 +2,7 @@
   "name": "WeatherWidget",
   "icon": "cloud.sun.fill",
   "color": "systemBlue",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "localizedNames": {
     "zh": "天气位置小组件"
   },
