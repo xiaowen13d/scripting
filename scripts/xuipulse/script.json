@@ -1,1 +1,22 @@
-{"author": {"homepage": "https://github.com/xiaowen13d", "name": "Glimmer"}, "color": "#F06423", "description": "通过 3x-ui 面板内置 MCP 监控服务器 CPU、内存、磁盘、流量与入站状态，带桌面小组件。", "entry": "index.tsx", "icon": "server.rack", "intentInputTypes": [], "localizedDescriptions": {"en": "Monitor a 3x-ui server (CPU, memory, disk, traffic, inbounds) via the panel MCP server, with home screen widgets.", "zh": "通过 3x-ui 面板内置 MCP 监控服务器 CPU、内存、磁盘、流量与入站状态，带桌面小组件。"}, "localizedNames": {"en": "XuiPulse", "zh": "XuiPulse 面板监控"}, "name": "XuiPulse", "runInApp": true, "version": "2.7.4"}
+{
+  "author": {
+    "homepage": "https://github.com/xiaowen13d",
+    "name": "Glimmer"
+  },
+  "color": "#0A84FF",
+  "description": "通过 3x-ui 面板内置 MCP 监控服务器 CPU、内存、磁盘、流量与入站状态，带桌面小组件。",
+  "entry": "index.tsx",
+  "icon": "server.rack",
+  "intentInputTypes": [],
+  "localizedDescriptions": {
+    "en": "Monitor a 3x-ui server (CPU, memory, disk, traffic, inbounds) via the panel MCP server, with home screen widgets.",
+    "zh": "通过 3x-ui 面板内置 MCP 监控服务器 CPU、内存、磁盘、流量与入站状态，带桌面小组件。"
+  },
+  "localizedNames": {
+    "en": "XuiPulse",
+    "zh": "XuiPulse 面板监控"
+  },
+  "name": "XuiPulse",
+  "runInApp": true,
+  "version": "2.8.0"
+}

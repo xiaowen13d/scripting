@@ -32,7 +32,7 @@ import {
   saveSshSecret,
   saveToken,
 } from "./core"
-import { Bar, C, WidgetView, levelColor } from "./views"
+import { Bar, C, WidgetView, levelColor, quietLine } from "./views"
 
 const STYLE_LIST = [
   { key: "curve", name: "曲线" },
@@ -167,7 +167,7 @@ function SecretField({
       <Image
         systemName={visible ? "eye.fill" : "eye.slash.fill"}
         font={{ name: "system", size: 17 }}
-        foregroundStyle={visible ? C.accent : "#FF375F"}
+        foregroundStyle={visible ? C.accent : C.muted}
         onTapGesture={() => setVisible(!visible)}
       />
     </HStack>
@@ -199,7 +199,7 @@ function App() {
     try {
       const s = await fetchStatus()
       setStatus(s)
-      setMessage("已更新 · " + s.latencyMs + "ms")
+      setMessage("已更新")
       Widget.reloadAll()
     } catch (e: any) {
       setMessage("刷新失败：" + String(e?.message || e))
@@ -259,10 +259,22 @@ function App() {
 
   return (
     <List navigationTitle="XuiPulse">
+      <Section header={<Text>状态</Text>}>
+        <Text font={15} foregroundStyle={C.text}>
+          {status ? quietLine(status) : "还没有数据，保存连接后自动刷新"}
+        </Text>
+        <Text font={12} foregroundStyle={C.muted}>
+          {status
+            ? "Xray " + (status.xrayState === "running" ? "在线" : status.xrayState) +
+              " · 连接 " + (status.tcpCount + status.udpCount) +
+              " · 累计 ↙" + fmtBytes(status.netRecv) + " ↗" + fmtBytes(status.netSent)
+            : "正常时这里只说一句，不打扰。"}
+        </Text>
+      </Section>
       <Section header={<Text>小组件款式</Text>}>
         {[
           { key: "small", title: "小号组件", family: "systemSmall", current: smallStyle, symbol: "square.grid.2x2.fill", color: "#0A84FF" },
-          { key: "medium", title: "中号组件", family: "systemMedium", current: mediumStyle, symbol: "rectangle.grid.1x2.fill", color: "#BF5AF2" },
+          { key: "medium", title: "中号组件", family: "systemMedium", current: mediumStyle, symbol: "rectangle.grid.1x2.fill", color: "#0A84FF" },
         ].map((group) => (
           <HStack
             spacing={6}

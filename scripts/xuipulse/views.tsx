@@ -33,10 +33,12 @@ import { RefreshIntent } from "./app_intents"
 // - Only widget-extension-safe views: no UIGlass / gradient() helper,
 //   which blanked the widget in v1.1-v1.3.1.
 export const C = {
-  text: { light: "#101828", dark: "#F4F7FC" } as any,
-  muted: { light: "rgba(16,24,40,0.58)", dark: "rgba(244,247,252,0.62)" } as any,
-  card: { light: "rgba(255,255,255,0.92)", dark: "rgba(44,44,46,0.92)" } as any,
-  track: { light: "rgba(16,24,40,0.09)", dark: "rgba(255,255,255,0.16)" } as any,
+  // 2026-12-26 标准：主体白调默认、深色鲜活夜间；玻璃只给功能层（状态/刷新胶囊），
+  // 内容卡不透明；染色只给主动作（配置页保存按钮），状态色永远带文字。
+  text: { light: "#1D1D1F", dark: "#F5F5F7" } as any,
+  muted: { light: "rgba(60,60,67,0.62)", dark: "rgba(235,235,245,0.62)" } as any,
+  card: { light: "#FFFFFF", dark: "rgba(28,42,61,0.96)" } as any,
+  track: { light: "rgba(60,60,67,0.10)", dark: "rgba(255,255,255,0.16)" } as any,
   accent: "#0A84FF",
   green: "#30D158",
   orange: "#FF9F0A",
@@ -51,20 +53,31 @@ export function levelColor(p: number): string {
   return C.green
 }
 
+// 安静日文案：正常一句人话不出声，异常才点名。状态≠历史。
+export function quietLine(s: PanelStatus): string {
+  if (s.xrayState !== "running") return "Xray 已停止，点开看看"
+  const mem = pct(s.memUsed, s.memTotal)
+  const disk = pct(s.diskUsed, s.diskTotal)
+  if (s.cpuPct >= 90) return "留意 CPU " + Math.round(s.cpuPct) + "%"
+  if (mem >= 90) return "留意 内存 " + Math.round(mem) + "%"
+  if (disk >= 90) return "留意 磁盘 " + Math.round(disk) + "%"
+  if (s.cpuPct >= 75 || mem >= 80 || disk >= 80) return "有点忙，但还稳"
+  return "一切正常"
+}
+
 const washLight = {
   gradient: [
-    { color: "#DCEEFF", location: 0 },
-    { color: "#EEF6FF", location: 0.55 },
-    { color: "#F6EEFF", location: 1 },
+    { color: "#FFFFFF", location: 0 },
+    { color: "#F5F5F7", location: 1 },
   ],
   startPoint: { x: 0, y: 0 },
   endPoint: { x: 1, y: 1 },
 }
 const washDark = {
   gradient: [
-    { color: "#0B2A4A", location: 0 },
-    { color: "#12233F", location: 0.55 },
-    { color: "#241A45", location: 1 },
+    { color: "#0A1B2E", location: 0 },
+    { color: "#0E2438", location: 0.55 },
+    { color: "#12312E", location: 1 },
   ],
   startPoint: { x: 0, y: 0 },
   endPoint: { x: 1, y: 1 },
@@ -110,16 +123,16 @@ function StatusCapsule({ s }: { s: PanelStatus }) {
   return (
     <HStack
       spacing={4}
-      padding={{ horizontal: 8, vertical: 4 }}
+      padding={{ horizontal: 9, vertical: 5 }}
       background={running ? "rgba(48,209,88,0.16)" : "rgba(255,69,58,0.16)"}
       clipShape={{ type: "capsule" }}
     >
       <Text font={8} foregroundStyle={running ? C.green : C.red}>●</Text>
-      <Text font={10} fontWeight="bold" foregroundStyle={running ? "#12A150" : C.red}>
+      <Text font={11} fontWeight="bold" foregroundStyle={running ? "#0F7A55" : C.red}>
         {running ? "在线" : s.xrayState}
       </Text>
       <Text font={9} foregroundStyle="rgba(120,120,128,0.35)">|</Text>
-      <RefreshButton size={11} color={running ? "#12A150" : C.red} />
+      <RefreshButton size={11} color={running ? "#0F7A55" : C.red} />
     </HStack>
   )
 }
@@ -137,15 +150,15 @@ function Header({ config, s, stale }: { config: PanelConfig; s: PanelStatus; sta
       />
       <VStack spacing={1} alignment="leading">
         <Text font={15} fontWeight="bold" foregroundStyle={C.text} lineLimit={1}>{config.name}</Text>
-        <Text font={10} foregroundStyle={C.muted} monospacedDigit lineLimit={1}>
-          运行 {fmtUptime(s.uptimeSec)} · 负载 {s.load1.toFixed(2)}
+        <Text font={11} foregroundStyle={C.muted} lineLimit={1}>
+          {quietLine(s)}
         </Text>
       </VStack>
       <Spacer />
       <VStack spacing={3} alignment="trailing">
         <StatusCapsule s={s} />
-        <Text font={9} foregroundStyle={C.muted} monospacedDigit>
-          {stale ? "缓存 " : ""}{fmtClock(s.updatedAt)}
+        <Text font={10} foregroundStyle={C.muted} monospacedDigit>
+          {stale ? "上次 " : ""}{fmtClock(s.updatedAt)}
         </Text>
       </VStack>
     </HStack>
@@ -194,7 +207,7 @@ function NetBar({ s }: { s: PanelStatus }) {
       background={C.card}
       clipShape={{ type: "capsule" }}
     >
-      <Text font={11} fontWeight="bold" foregroundStyle="#12A150" monospacedDigit>
+      <Text font={11} fontWeight="bold" foregroundStyle="#0F7A55" monospacedDigit>
         ↗ {fmtRate(s.netUpRate)}
       </Text>
       <Text font={11} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit>
@@ -281,7 +294,7 @@ function SmallDashboard({ config, s, stale }: { config: PanelConfig; s: PanelSta
   return (
     <VStack
       spacing={6}
-      padding={11}
+      padding={16}
       alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={{ light: washLight, dark: washDark } as any}
@@ -289,18 +302,14 @@ function SmallDashboard({ config, s, stale }: { config: PanelConfig; s: PanelSta
       <HStack spacing={5} frame={{ maxWidth: "infinity" }}>
         <Text font={12} fontWeight="bold" foregroundStyle={C.text} lineLimit={1}>{config.name}</Text>
         <Spacer />
-        <Text font={9} foregroundStyle={s.xrayState === "running" ? C.green : C.red}>●</Text>
-        <Text font={9} foregroundStyle={C.muted} monospacedDigit>
-          {stale ? "缓存 " : ""}{fmtClock(s.updatedAt)}
-        </Text>
-        <RefreshButton size={11} color={C.accent} />
+        <StatusCapsule s={s} />
       </HStack>
       <HStack spacing={9} frame={{ maxWidth: "infinity" }}>
-        <ConcentricRings s={s} size={56} />
+        <ConcentricRings s={s} size={52} />
         <RingLegend s={s} compact />
       </HStack>
       <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
-        <Text font={10} fontWeight="bold" foregroundStyle="#12A150" monospacedDigit lineLimit={1}>↗{fmtRate(s.netUpRate)}</Text>
+        <Text font={10} fontWeight="bold" foregroundStyle="#0F7A55" monospacedDigit lineLimit={1}>↗{fmtRate(s.netUpRate)}</Text>
         <Spacer />
         <Text font={10} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit lineLimit={1}>↙{fmtRate(s.netDownRate)}</Text>
       </HStack>
@@ -350,24 +359,24 @@ function MatrixHeader({ config, s, stale }: { config: PanelConfig; s: PanelStatu
   const running = s.xrayState === "running"
   return (
     <HStack spacing={7} frame={{ maxWidth: "infinity" }}>
-      <Image systemName="circle.dotted" font={{ name: "system", size: 20 }} foregroundStyle="#F06423" />
+      <Image systemName="circle.dotted" font={{ name: "system", size: 20 }} foregroundStyle={C.accent} />
       <Text font={15} fontWeight="bold" foregroundStyle={C.text} lineLimit={1}>{config.name}</Text>
-      <Text font={10} foregroundStyle={C.muted} monospacedDigit lineLimit={1}>
-        ◷ {fmtUptime(s.uptimeSec)}
+      <Text font={11} foregroundStyle={C.muted} lineLimit={1}>
+        {quietLine(s)}
       </Text>
       <Spacer />
       <HStack
         spacing={4}
-        padding={{ horizontal: 8, vertical: 4 }}
+        padding={{ horizontal: 9, vertical: 5 }}
         background={running ? "rgba(48,209,88,0.16)" : "rgba(255,69,58,0.16)"}
         clipShape={{ type: "capsule" }}
       >
         <Text font={8} foregroundStyle={running ? C.green : C.red}>●</Text>
-        <Text font={10} fontWeight="bold" foregroundStyle={running ? "#12A150" : C.red}>
+        <Text font={11} fontWeight="bold" foregroundStyle={running ? "#0F7A55" : C.red}>
           {running ? "在线" : s.xrayState}
         </Text>
         <Text font={9} foregroundStyle="rgba(120,120,128,0.35)">|</Text>
-        <RefreshButton size={11} color={running ? "#12A150" : C.red} />
+        <RefreshButton size={11} color={running ? "#0F7A55" : C.red} />
       </HStack>
     </HStack>
   )
@@ -384,22 +393,22 @@ function SmallBars({ config, s, stale }: { config: PanelConfig; s: PanelStatus; 
   return (
     <VStack
       spacing={7}
-      padding={12}
+      padding={16}
       alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={{
         light: {
           gradient: [
             { color: "#FFFFFF", location: 0 },
-            { color: "#FFF7F0", location: 1 },
+            { color: "#F5F5F7", location: 1 },
           ],
           startPoint: { x: 0.5, y: 0 },
           endPoint: { x: 0.5, y: 1 },
         },
         dark: {
           gradient: [
-            { color: "#1F1F22", location: 0 },
-            { color: "#121214", location: 1 },
+            { color: "#0A1B2E", location: 0 },
+            { color: "#0E2438", location: 1 },
           ],
           startPoint: { x: 0.5, y: 0 },
           endPoint: { x: 0.5, y: 1 },
@@ -407,13 +416,10 @@ function SmallBars({ config, s, stale }: { config: PanelConfig; s: PanelStatus; 
       } as any}
     >
       <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
-        <Image systemName="circle.dotted" font={{ name: "system", size: 15 }} foregroundStyle="#F06423" />
+        <Image systemName="circle.dotted" font={{ name: "system", size: 15 }} foregroundStyle={C.accent} />
         <Text font={12} fontWeight="bold" foregroundStyle={C.text} lineLimit={1}>{config.name}</Text>
         <Spacer />
-        <HStack spacing={5} padding={{ horizontal: 7, vertical: 3 }} background="rgba(48,209,88,0.14)" clipShape={{ type: "capsule" }}>
-          <Text font={8} foregroundStyle={s.xrayState === "running" ? C.green : C.red}>●</Text>
-          <RefreshButton size={10} color="#12A150" />
-        </HStack>
+        <StatusCapsule s={s} />
       </HStack>
       <VStack spacing={8} frame={{ maxWidth: "infinity" }}>
         {rows.map((r) => (
@@ -428,13 +434,10 @@ function SmallBars({ config, s, stale }: { config: PanelConfig; s: PanelStatus; 
       </VStack>
       <RoundedRectangle fill={C.track} cornerRadius={1} frame={{ maxWidth: "infinity", height: 1 }} />
       <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
-        <Text font={10} fontWeight="bold" foregroundStyle="#12A150" monospacedDigit>↗ {fmtRate(s.netUpRate)}</Text>
+        <Text font={10} fontWeight="bold" foregroundStyle="#0F7A55" monospacedDigit>↗ {fmtRate(s.netUpRate)}</Text>
         <Spacer />
         <Text font={10} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit>↙ {fmtRate(s.netDownRate)}</Text>
       </HStack>
-      <Text font={8} foregroundStyle={C.muted} monospacedDigit>
-        {stale ? "缓存 " : ""}{fmtClock(s.updatedAt)} · 连接 {s.tcpCount + s.udpCount}
-      </Text>
     </VStack>
   )
 }
@@ -465,30 +468,27 @@ function LoadSmall({ config, s, stale }: { config: PanelConfig; s: PanelStatus; 
         light: {
           gradient: [
             { color: "#FFFFFF", location: 0 },
-            { color: "#FFF6EE", location: 1 },
+            { color: "#F5F5F7", location: 1 },
           ],
           startPoint: { x: 0.5, y: 0 },
           endPoint: { x: 0.5, y: 1 },
         },
         dark: {
           gradient: [
-            { color: "#1F1F22", location: 0 },
-            { color: "#17130F", location: 1 },
+            { color: "#0A1B2E", location: 0 },
+            { color: "#12312E", location: 1 },
           ],
           startPoint: { x: 0.5, y: 0 },
           endPoint: { x: 0.5, y: 1 },
         },
       } as any}
     >
-      <VStack spacing={6} padding={11} alignment="leading" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+      <VStack spacing={6} padding={16} alignment="leading" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
         <HStack spacing={5} frame={{ maxWidth: "infinity" }}>
-          <Image systemName="circle.dotted" font={{ name: "system", size: 14 }} foregroundStyle="#F06423" />
+          <Image systemName="circle.dotted" font={{ name: "system", size: 14 }} foregroundStyle={C.accent} />
           <Text font={12} fontWeight="bold" foregroundStyle={C.text} lineLimit={1}>{config.name}</Text>
           <Spacer />
-          <HStack spacing={5} padding={{ horizontal: 7, vertical: 3 }} background="rgba(48,209,88,0.14)" clipShape={{ type: "capsule" }}>
-          <Text font={8} foregroundStyle={running ? C.green : C.red}>●</Text>
-          <RefreshButton size={10} color="#12A150" />
-        </HStack>
+          <StatusCapsule s={s} />
         </HStack>
         <Spacer />
         <HStack frame={{ maxWidth: "infinity" }}>
@@ -502,12 +502,12 @@ function LoadSmall({ config, s, stale }: { config: PanelConfig; s: PanelStatus; 
           <LoadTile label="15m" value={s.load15} bg="rgba(125,92,214,0.16)" fg="#7D5CD6" />
         </HStack>
         <HStack frame={{ maxWidth: "infinity" }}>
-          <Text font={9} foregroundStyle={C.muted} monospacedDigit>
-            CPU {Math.round(s.cpuPct)}% · 内存 {Math.round(pct(s.memUsed, s.memTotal))}%
+          <Text font={11} foregroundStyle={C.muted} lineLimit={1}>
+            {quietLine(s)}
           </Text>
           <Spacer />
-          <Text font={9} foregroundStyle={C.muted} monospacedDigit>
-            {stale ? "缓存 " : ""}{fmtClock(s.updatedAt)}
+          <Text font={10} foregroundStyle={C.muted} monospacedDigit>
+            {stale ? "上次 " : ""}{fmtClock(s.updatedAt)}
           </Text>
         </HStack>
       </VStack>
@@ -527,7 +527,7 @@ function EmptyView({ config, message }: { config: PanelConfig; message: string }
         systemName="server.rack"
         font={{ name: "system", size: 22 }}
         foregroundStyle="#FFFFFF"
-        padding={11}
+        padding={16}
         background={C.accent}
         clipShape={{ type: "rect", cornerRadius: 16 }}
       />
@@ -560,16 +560,7 @@ function TrendChart({ s }: { s: PanelStatus }) {
             const padT = 6
             const padB = 4
             const maxV = 100
-            // gridlines at 25/50/75%
-            ctx.strokeStyle = "rgba(140,150,170,0.22)"
-            ctx.lineWidth = 1
-            ;[0.25, 0.5, 0.75].forEach((f) => {
-              const y = padT + (h - padT - padB) * (1 - f)
-              ctx.beginPath()
-              ctx.moveTo(0, y)
-              ctx.lineTo(w, y)
-              ctx.stroke()
-            })
+            // 无坐标轴/网格：标签贴数据，曲线只给趋势
             const px = (i: number) => (hist.length <= 1 ? w / 2 : (i / (hist.length - 1)) * (w - 4) + 2)
             const py = (val: number) =>
               padT + (h - padT - padB) * (1 - Math.min(maxV, Math.max(0, val)) / maxV)
@@ -628,22 +619,22 @@ function MediumCurve({ config, s, stale }: { config: PanelConfig; s: PanelStatus
   return (
     <VStack
       spacing={6}
-      padding={{ top: 10, bottom: 9, leading: 13, trailing: 13 }}
+      padding={16}
       alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={{
         light: {
           gradient: [
             { color: "#FFFFFF", location: 0 },
-            { color: "#FFF7F0", location: 1 },
+            { color: "#F5F5F7", location: 1 },
           ],
           startPoint: { x: 0.5, y: 0 },
           endPoint: { x: 0.5, y: 1 },
         },
         dark: {
           gradient: [
-            { color: "#1F1F22", location: 0 },
-            { color: "#121214", location: 1 },
+            { color: "#0A1B2E", location: 0 },
+            { color: "#0E2438", location: 1 },
           ],
           startPoint: { x: 0.5, y: 0 },
           endPoint: { x: 0.5, y: 1 },
@@ -667,10 +658,10 @@ function MediumCurve({ config, s, stale }: { config: PanelConfig; s: PanelStatus
               <Text font={11} fontWeight="bold" foregroundStyle={C.text} monospacedDigit lineLimit={1}>{ch.value}</Text>
             </HStack>
           ))}
-          <Text font={9} fontWeight="bold" foregroundStyle="#12A150" monospacedDigit>
+          <Text font={11} fontWeight="bold" foregroundStyle="#0F7A55" monospacedDigit>
             ↗ {fmtRate(s.netUpRate)}
           </Text>
-          <Text font={9} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit lineLimit={1}>
+          <Text font={11} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit lineLimit={1}>
             ↙ {fmtRate(s.netDownRate)}
           </Text>
           <Text font={9} foregroundStyle={C.muted} monospacedDigit lineLimit={1}>
@@ -682,7 +673,7 @@ function MediumCurve({ config, s, stale }: { config: PanelConfig; s: PanelStatus
             <Text font={9} fontWeight="bold" foregroundStyle={C.muted}>{span}占用曲线</Text>
             <Spacer />
             <Text font={8} foregroundStyle={C.muted} monospacedDigit>
-              {stale ? "缓存 " : ""}{fmtClock(s.updatedAt)}
+              {stale ? "上次 " : ""}{fmtClock(s.updatedAt)}
             </Text>
           </HStack>
           <TrendChart s={s} />
@@ -697,15 +688,15 @@ const bgDyn = {
   light: {
     gradient: [
       { color: "#FFFFFF", location: 0 },
-      { color: "#FFF7F0", location: 1 },
+      { color: "#F5F5F7", location: 1 },
     ],
     startPoint: { x: 0.5, y: 0 },
     endPoint: { x: 0.5, y: 1 },
   },
   dark: {
     gradient: [
-      { color: "#1F1F22", location: 0 },
-      { color: "#121214", location: 1 },
+      { color: "#0A1B2E", location: 0 },
+      { color: "#0E2438", location: 1 },
     ],
     startPoint: { x: 0.5, y: 0 },
     endPoint: { x: 0.5, y: 1 },
@@ -716,27 +707,26 @@ function SmallCurve({ config, s, stale }: { config: PanelConfig; s: PanelStatus;
   const memPct = pct(s.memUsed, s.memTotal)
   const diskPct = pct(s.diskUsed, s.diskTotal)
   return (
-    <VStack spacing={5} padding={12} alignment="leading"
+    <VStack spacing={5} padding={16} alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={bgDyn}>
       <HStack spacing={5} frame={{ maxWidth: "infinity" }}>
-        <Image systemName="circle.dotted" font={{ name: "system", size: 14 }} foregroundStyle="#F06423" />
+        <Image systemName="circle.dotted" font={{ name: "system", size: 14 }} foregroundStyle={C.accent} />
         <Text font={12} fontWeight="bold" foregroundStyle={C.text} lineLimit={1}>{config.name}</Text>
         <Spacer />
-        <Text font={8} foregroundStyle={C.muted} monospacedDigit>{fmtClock(s.updatedAt)}</Text>
-        <RefreshButton size={11} color={C.accent} />
+        <StatusCapsule s={s} />
       </HStack>
       <TrendChart s={s} />
       <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-        <Text font={8} fontWeight="bold" foregroundStyle="#22C55E" monospacedDigit lineLimit={1}>CPU {Math.round(s.cpuPct)}%</Text>
+        <Text font={10} fontWeight="bold" foregroundStyle="#22C55E" monospacedDigit lineLimit={1}>CPU {Math.round(s.cpuPct)}%</Text>
         <Spacer />
-        <Text font={8} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit lineLimit={1}>内存 {Math.round(memPct)}%</Text>
+        <Text font={10} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit lineLimit={1}>内存 {Math.round(memPct)}%</Text>
         <Spacer />
-        <Text font={8} fontWeight="bold" foregroundStyle={C.purple} monospacedDigit lineLimit={1}>磁盘 {Math.round(diskPct)}%</Text>
+        <Text font={10} fontWeight="bold" foregroundStyle={C.purple} monospacedDigit lineLimit={1}>磁盘 {Math.round(diskPct)}%</Text>
       </HStack>
       <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
-        <Text font={9} fontWeight="bold" foregroundStyle="#12A150" monospacedDigit>↗ {fmtRate(s.netUpRate)}</Text>
+        <Text font={11} fontWeight="bold" foregroundStyle="#0F7A55" monospacedDigit>↗ {fmtRate(s.netUpRate)}</Text>
         <Spacer />
-        <Text font={9} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit>↙ {fmtRate(s.netDownRate)}</Text>
+        <Text font={11} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit>↙ {fmtRate(s.netDownRate)}</Text>
       </HStack>
     </VStack>
   )
@@ -747,27 +737,23 @@ function SmallMatrix({ config, s, stale }: { config: PanelConfig; s: PanelStatus
   const diskPct = pct(s.diskUsed, s.diskTotal)
   const conn = s.tcpCount + s.udpCount
   return (
-    <VStack spacing={7} padding={12} alignment="leading"
+    <VStack spacing={7} padding={16} alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={bgDyn}>
       <HStack spacing={5} frame={{ maxWidth: "infinity" }}>
-        <Image systemName="circle.dotted" font={{ name: "system", size: 14 }} foregroundStyle="#F06423" />
+        <Image systemName="circle.dotted" font={{ name: "system", size: 14 }} foregroundStyle={C.accent} />
         <Text font={12} fontWeight="bold" foregroundStyle={C.text} lineLimit={1}>{config.name}</Text>
         <Spacer />
-        <HStack spacing={5} padding={{ horizontal: 7, vertical: 3 }} background="rgba(48,209,88,0.14)" clipShape={{ type: "capsule" }}>
-          <Text font={8} foregroundStyle={s.xrayState === "running" ? C.green : C.red}>●</Text>
-          <RefreshButton size={10} color="#12A150" />
-        </HStack>
+        <StatusCapsule s={s} />
       </HStack>
       <VStack spacing={6} frame={{ maxWidth: "infinity" }}>
         <MatrixRow label="CPU" value={s.cpuPct} display={Math.round(s.cpuPct) + "%"} color="#22C55E" />
         <MatrixRow label="内存" value={memPct} display={Math.round(memPct) + "%"} color="#22C55E" />
         <MatrixRow label="磁盘" value={diskPct} display={Math.round(diskPct) + "%"} color="#22C55E" />
-        <MatrixRow label="连接" value={conn} display={String(conn)} color="#F06423" />
       </VStack>
       <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
-        <Text font={9} fontWeight="bold" foregroundStyle="#12A150" monospacedDigit>↗ {fmtRate(s.netUpRate)}</Text>
+        <Text font={11} fontWeight="bold" foregroundStyle="#0F7A55" monospacedDigit>↗ {fmtRate(s.netUpRate)}</Text>
         <Spacer />
-        <Text font={9} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit>↙ {fmtRate(s.netDownRate)}</Text>
+        <Text font={11} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit>↙ {fmtRate(s.netDownRate)}</Text>
       </HStack>
     </VStack>
   )
@@ -775,7 +761,7 @@ function SmallMatrix({ config, s, stale }: { config: PanelConfig; s: PanelStatus
 
 function MediumRings({ config, s, stale }: { config: PanelConfig; s: PanelStatus; stale?: boolean }) {
   return (
-    <VStack spacing={8} padding={14} alignment="leading"
+    <VStack spacing={8} padding={16} alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={{ light: washLight, dark: washDark } as any}>
       <Header config={config} s={s} stale={stale} />
@@ -784,7 +770,7 @@ function MediumRings({ config, s, stale }: { config: PanelConfig; s: PanelStatus
         <RingLegend s={s} />
         <Spacer />
         <VStack spacing={5} alignment="trailing">
-          <Text font={12} fontWeight="bold" foregroundStyle="#12A150" monospacedDigit lineLimit={1}>
+          <Text font={12} fontWeight="bold" foregroundStyle="#0F7A55" monospacedDigit lineLimit={1}>
             ↗ {fmtRate(s.netUpRate)}
           </Text>
           <Text font={12} fontWeight="bold" foregroundStyle={C.accent} monospacedDigit lineLimit={1}>
@@ -810,7 +796,7 @@ function MediumBars({ config, s, stale }: { config: PanelConfig; s: PanelStatus;
     { label: "磁盘", value: diskPct, color: C.purple, detail: shortBytes(s.diskUsed) + "/" + shortBytes(s.diskTotal) },
   ]
   return (
-    <VStack spacing={8} padding={14} alignment="leading"
+    <VStack spacing={8} padding={16} alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={bgDyn}>
       <MatrixHeader config={config} s={s} stale={stale} />
       <VStack spacing={8} frame={{ maxWidth: "infinity" }}>
@@ -832,7 +818,7 @@ function MediumBars({ config, s, stale }: { config: PanelConfig; s: PanelStatus;
 
 function MediumLoad({ config, s, stale }: { config: PanelConfig; s: PanelStatus; stale?: boolean }) {
   return (
-    <VStack spacing={9} padding={14} alignment="leading"
+    <VStack spacing={9} padding={16} alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={bgDyn}>
       <MatrixHeader config={config} s={s} stale={stale} />
       <HStack spacing={8}>
@@ -887,22 +873,22 @@ function WidgetBody({
   return (
     <VStack
       spacing={9}
-      padding={14}
+      padding={16}
       alignment="leading"
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={{
         light: {
           gradient: [
             { color: "#FFFFFF", location: 0 },
-            { color: "#FFF7F0", location: 1 },
+            { color: "#F5F5F7", location: 1 },
           ],
           startPoint: { x: 0.5, y: 0 },
           endPoint: { x: 0.5, y: 1 },
         },
         dark: {
           gradient: [
-            { color: "#1F1F22", location: 0 },
-            { color: "#121214", location: 1 },
+            { color: "#0A1B2E", location: 0 },
+            { color: "#0E2438", location: 1 },
           ],
           startPoint: { x: 0.5, y: 0 },
           endPoint: { x: 0.5, y: 1 },
@@ -911,7 +897,7 @@ function WidgetBody({
     >
       <MatrixHeader config={config} s={s} stale={stale} />
       <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-        <Text font={13} fontWeight="bold" foregroundStyle="#12A150" monospacedDigit>
+        <Text font={13} fontWeight="bold" foregroundStyle="#0F7A55" monospacedDigit>
           ↗ {fmtRate(s.netUpRate)}
         </Text>
         <Spacer />
@@ -934,7 +920,7 @@ function WidgetBody({
         <MatrixRow label="CPU" value={s.cpuPct} display={Math.round(s.cpuPct) + "%"} color="#22C55E" />
         <MatrixRow label="内存" value={memPct} display={Math.round(memPct) + "%"} color="#22C55E" />
         <MatrixRow label="磁盘" value={diskPct} display={Math.round(diskPct) + "%"} color="#22C55E" />
-        <MatrixRow label="连接" value={conn} display={String(conn)} color="#F06423" />
+        <MatrixRow label="连接" value={conn} display={String(conn)} color={C.accent} />
       </VStack>
       {large ? (
         <VStack
@@ -950,8 +936,8 @@ function WidgetBody({
               入站 {enabledInbounds.length}/{s.inbounds.length} 启用
             </Text>
             <Spacer />
-            <Text font={10} foregroundStyle={C.muted} monospacedDigit>
-              累计 ↙{shortBytes(s.netRecv)} ↗{shortBytes(s.netSent)}
+            <Text font={11} foregroundStyle={C.muted} lineLimit={1}>
+              {quietLine(s)}
             </Text>
           </HStack>
           {s.inbounds.map((ib) => (
@@ -971,14 +957,13 @@ function WidgetBody({
                 {ib.protocol}:{ib.port}
               </Text>
               <Spacer />
-              <Text font={10} foregroundStyle={C.muted} monospacedDigit>
-                ↙{shortBytes(ib.down)} ↗{shortBytes(ib.up)}
+              <Text font={11} foregroundStyle={ib.enable ? "#0F7A55" : C.muted}>
+                {ib.enable ? "已启用" : "已停用"}
               </Text>
             </HStack>
           ))}
-          <Text font={10} foregroundStyle={C.muted}>
-            面板 v{s.panelVersion} · Xray {s.xrayVersion} · 负载 {s.load1.toFixed(2)}
-            {s.publicIp ? " · " + s.publicIp : ""}
+          <Text font={10} foregroundStyle={C.muted} monospacedDigit lineLimit={1}>
+            累计 ↙{shortBytes(s.netRecv)} ↗{shortBytes(s.netSent)} · 运行 {fmtUptime(s.uptimeSec)}
           </Text>
         </VStack>
       ) : null}
