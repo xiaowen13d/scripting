@@ -300,9 +300,12 @@ function ConcentricRings({ s, size }: { s: PanelStatus; size: number }) {
       draw={(ctx: any, sz: any) => {
         const cx = sz.width / 2
         const cy = sz.height / 2
-        const line = Math.max(5, size * 0.085)
-        const gap = line + Math.max(2, size * 0.03)
-        const r0 = Math.min(sz.width, sz.height) / 2 - line / 2 - 1
+        // Thin strokes + tight ring pitch so the inner ring leaves a clear
+        // centre: at size 62 clear diameter ≈31pt, at 80 ≈43pt — enough
+        // for the hero number without the inner arc crossing the glyphs.
+        const line = Math.max(4, size * 0.0625)
+        const gap = line + 1.5
+        const r0 = Math.min(sz.width, sz.height) / 2 - line / 2 - 0.5
         ctx.lineCap = "round"
         arcs.forEach((arc, i) => {
           const r = r0 - i * gap
@@ -360,13 +363,13 @@ function SmallDashboard({ config, s, stale }: { config: PanelConfig; s: PanelSta
     >
       <SmallHeader config={config} s={s} />
       <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-        <ZStack frame={{ width: 60, height: 60 }}>
-          <ConcentricRings s={s} size={60} />
+        <ZStack frame={{ width: 62, height: 62 }}>
+          <ConcentricRings s={s} size={62} />
           <VStack spacing={0}>
-            <Text font={17} fontWeight="bold" foregroundStyle={C.text} monospacedDigit lineLimit={1}>
+            <Text font={heroMetric(s).value >= 100 ? 13 : 15} fontWeight="bold" foregroundStyle={C.text} monospacedDigit lineLimit={1}>
               {Math.round(heroMetric(s).value)}%
             </Text>
-            <Text font={9} foregroundStyle={C.muted} lineLimit={1}>{heroMetric(s).label}</Text>
+            <Text font={8} foregroundStyle={C.muted} lineLimit={1}>{heroMetric(s).label}</Text>
           </VStack>
         </ZStack>
         <RingLegend s={s} compact />
@@ -744,7 +747,7 @@ function MediumRings({ config, s, stale }: { config: PanelConfig; s: PanelStatus
         <ZStack frame={{ width: 80, height: 80 }}>
           <ConcentricRings s={s} size={80} />
           <VStack spacing={0}>
-            <Text font={20} fontWeight="bold" foregroundStyle={C.text} monospacedDigit lineLimit={1}>
+            <Text font={heroMetric(s).value >= 100 ? 17 : 18} fontWeight="bold" foregroundStyle={C.text} monospacedDigit lineLimit={1}>
               {Math.round(heroMetric(s).value)}%
             </Text>
             <Text font={9} foregroundStyle={C.muted} lineLimit={1}>{heroMetric(s).label}最高</Text>
