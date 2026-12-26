@@ -4,15 +4,16 @@ import { KEYS } from "./keys";
 import type { MapStyle } from "./map";
 
 /**
- * 无地名矢量地图：
+ * 矢量地图：
  * 从 OpenStreetMap（Overpass API）取当前定位周边的道路 / 水系 / 绿地几何数据，
  * 再用 Canvas 按设计稿风格自己绘制 —— 米色底、白色道路、橙黄主干道、浅绿公园、浅蓝水面，
- * 不渲染任何文字，因此天然没有地名。
+ * 仅保留可选道路标注。
  */
 
 export type FeatureKind = "road" | "water" | "park";
 
 export type MapFeature = {
+  n?: string;
   k: FeatureKind;
   /** 道路等级 0~4（仅道路使用）：0 最窄，4 为高速 / 快速路 */
   c: number;
@@ -48,7 +49,7 @@ const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 /** 缓存网格约 300 m */
 const CELL_DEG = 0.003;
 /** 数据版本：查询规则变化时递增，旧缓存自动失效 */
-const VECTOR_VERSION = 2;
+const VECTOR_VERSION = 3;
 
 type CacheMeta = { cell: string; path: string; fetchedAt: number; radius?: number };
 
@@ -71,7 +72,7 @@ function cachePath(): string {
   return Path.join(cacheDir(), "vector-map.json");
 }
 
-function readCached(): VectorMapData | null {
+export function readCached(): VectorMapData | null {
   const meta = Storage.get<CacheMeta>(KEYS.vectorMap);
   if (!meta?.path || !FileManager.existsSync(meta.path)) return null;
   try {
@@ -142,7 +143,8 @@ function normalize(elements: unknown[]): MapFeature[] {
       if (lo > maxLon) maxLon = lo;
     }
     if (p.length < 4) continue;
-    out.push({ k, c, p, b: [minLat, minLon, maxLat, maxLon] });
+    const n = k === "road" ? String(tags["name:zh-Hans"] || tags["name:zh"] || tags.name || "").trim() : undefined;
+    out.push({ k, c, p, n, b: [minLat, minLon, maxLat, maxLon] });
   }
   // 道路按等级升序，低等级先画，主干道盖在上面
   out.sort((a, b) => (a.k === "road" && b.k === "road" ? a.c - b.c : 0));
@@ -241,7 +243,7 @@ export async function loadVectorMap(
     writeCache(fresh, cell, needed);
     return fresh;
   }
-  return cached;
+  return force ? null : cached;
 }
 
 // ============================================================================

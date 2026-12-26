@@ -31,6 +31,8 @@ export type Settings = {
   emoji: string;
   face: Face;
   avatarPath: string | null;
+  streets: boolean;
+  zoom: number;
   mapStyle: MapStyle;
   source: WeatherSource;
   chinaCityCode: string;
@@ -108,6 +110,7 @@ function migrateName(raw: string | null | undefined): string {
 }
 
 export function loadSettings(): Settings {
+  const zoom = Storage.get<number>(KEYS.zoom) ?? 1;
   const faceRaw = Storage.get<string>(KEYS.face);
   return {
     token: Storage.get<string>(KEYS.token) ?? "",
@@ -116,6 +119,8 @@ export function loadSettings(): Settings {
     emoji: Storage.get<string>(KEYS.emoji) || DEFAULT_EMOJI,
     face: faceRaw === "back" ? "back" : "front",
     avatarPath: Storage.get<string>(KEYS.avatarPath) || null,
+    streets: Storage.get<boolean>(KEYS.streets) === true,
+    zoom: Number.isFinite(zoom) && zoom >= 0.5 && zoom <= 2 ? zoom : 1,
     mapStyle: normalizeMapStyle(Storage.get<string>(KEYS.mapStyle)),
     source: normalizeSource(Storage.get<string>(KEYS.source)),
     chinaCityCode: (Storage.get<string>(KEYS.chinaCityCode) ?? "101010100").trim() || "101010100",

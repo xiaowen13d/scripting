@@ -2,15 +2,15 @@
   "name": "WeatherWidget",
   "icon": "cloud.sun.fill",
   "color": "systemBlue",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "localizedNames": {
     "zh": "天气位置小组件"
   },
   "localizedDescriptions": {
-    "zh": "上层显示天气与下雨提前提示（天气数据源可切换：彩云 / 中国天气 / Open-Meteo），下层显示以当前定位为中心的无地名矢量地图（彩色 / 浅色可选，基于 OpenStreetMap 数据自绘）；每 5 分钟刷新，跟随深色模式。",
-    "en": "Weather and rain alerts above, with a label-free vector map centred on your current location below. Switchable data sources (Caiyun / China Weather / Open-Meteo), color or light map style, 5-minute refresh and dark mode."
+    "zh": "上层显示天气与下雨提前提示（天气数据源可切换：彩云 / 中国天气 / Open-Meteo），下层显示以当前定位为中心的矢量地图（彩色 / 浅色可选，基于 OpenStreetMap 数据自绘）；每 5 分钟刷新，跟随深色模式。 支持街道名称开关和 50%–200% 地图缩放。",
+    "en": "Weather and rain alerts above, with a vector map centred on your current location below. Switchable data sources (Caiyun / China Weather / Open-Meteo), color or light map style, 5-minute refresh and dark mode. Optional street names and 50%–200% map zoom."
   },
-  "description": "Weather widget with rain alerts and a label-free vector map centred on your location.",
+  "description": "Weather widget with rain alerts and a zoomable vector map with optional street names centred on your location.",
   "author": {
     "name": "xiaowen13d",
     "github": "xiaowen13d"

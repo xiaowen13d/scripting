@@ -16,6 +16,7 @@ import {
   Slider,
   Spacer,
   Text,
+  Toggle,
   TextField,
   VStack,
   WebView,
@@ -26,7 +27,8 @@ import {
 } from "scripting";
 import { KEYS } from "./lib/keys";
 import { MapStyle } from "./lib/map";
-import { loadVectorMap } from "./lib/vectorMap";
+import { StreetMap } from "./lib/streetLayer";
+import { loadVectorMap, readCached } from "./lib/vectorMap";
 import {
   DEFAULT_EMOJI,
   DEFAULT_NAME,
@@ -62,13 +64,13 @@ let cropSession: CropSession | null = null;
 let cropDragBase = { x: 0, y: 0, active: false };
 // 把地图来源转成一句话，方便在设置页「状态」里确认当前用的是哪种地图
 // 把地图判断结果转成一句话，显示在设置页「状态」里
-// 地图现在由 OpenStreetMap 矢量数据自绘（无地名），这里只在「状态」里显示样式与更新时间
+// 地图现在由 OpenStreetMap 矢量数据自绘，这里只在「状态」里显示样式与更新时间
 function mapSourceNote(): string {
   const style = Storage.get<string>(KEYS.mapStyle) || "color";
   const styleName = style === "gray" ? "浅色地图" : "彩色地图";
   const meta = Storage.get<{ fetchedAt: number }>(KEYS.vectorMap);
-  if (!meta) return ` · 地图：矢量地图（${styleName}，无地名），小组件刷新后生成`;
-  return ` · 地图：矢量地图（${styleName}，无地名）· 数据 ${formatClock(meta.fetchedAt)}`;
+  if (!meta) return ` · 地图：矢量地图（${styleName}），小组件刷新后生成`;
+  return ` · 地图：矢量地图（${styleName}）· 数据 ${formatClock(meta.fetchedAt)}`;
 }
 
 function AvatarPreview({ path, emoji }: { path: string | null; emoji: string }) {
@@ -382,6 +384,10 @@ function SettingsView() {
   const [token, setToken] = useState<string>(initial.token);
   const [name, setName] = useState<string>(initial.name);
   const [emoji, setEmoji] = useState<string>(initial.emoji);
+  const [streets,setStreets]=useState(initial.streets);
+  const [zoom,setZoom]=useState(initial.zoom);
+  const [mapData,setMapData]=useState(()=>readCached());
+  const point=Storage.get<{latitude:number;longitude:number}>(KEYS.location);
   const [mapStyle, setMapStyle] = useState<MapStyle>(initial.mapStyle);
   const [source, setSource] = useState<WeatherSource>(initial.source);
   const [chinaCityCode, setChinaCityCode] = useState<string>(initial.chinaCityCode);
@@ -408,7 +414,9 @@ function SettingsView() {
       const cached = Storage.get<any>(KEYS.location);
       const lat = typeof cached?.latitude === "number" ? cached.latitude : 39.9042;
       const lon = typeof cached?.longitude === "number" ? cached.longitude : 116.4074;
-      const data = await loadVectorMap(lat, lon, 329, 345, true, 3);
+      if (!cached) { setStatus("请先保存并刷新天气与位置。"); return; }
+      const data = await loadVectorMap(lat, lon, 380, 100, true, 4/zoom);
+      if(data) setMapData(data);
       if (data) {
         setStatus(`✅ 地图数据已更新（周边 ${data.f.length} 条道路 / 水系 / 绿地），小组件已刷新。`);
         Widget.reloadAll();
@@ -427,6 +435,8 @@ function SettingsView() {
     Storage.set(KEYS.name, name.trim() || DEFAULT_NAME);
     Storage.set(KEYS.emoji, emoji.trim() || DEFAULT_EMOJI);
     Storage.set(KEYS.mapStyle, mapStyle);
+    Storage.set(KEYS.streets, streets);
+    Storage.set(KEYS.zoom, zoom);
     Storage.set(KEYS.source, source);
     Storage.set(KEYS.chinaCityCode, chinaCityCode.trim() || "101010100");
   }
@@ -595,6 +605,7 @@ function SettingsView() {
     Widget.reloadAll();
     try {
       await Widget.preview({ family });
+      setMapData(readCached());
     } catch (e: any) {
       setStatus(`预览失败：${e?.message ?? e}`);
     }
@@ -735,12 +746,28 @@ function SettingsView() {
             <Text tag={pickTag("color")}>彩色地图</Text>
             <Text tag={pickTag("gray")}>浅色地图</Text>
           </Picker>
+          <Toggle title="显示街道名称" value={streets} onChanged={setStreets} />
           <Button action={refreshMap} disabled={busy}>
             <Label title="重新下载地图数据" systemImage="map" />
           </Button>
         </Section>
 
-        <Section header={<Text>预览尺寸</Text>}>
+        <Section header={<Text>小组件预览</Text>} footer={<Text>缩放适用于全部尺寸。首次开启路名或缩小后地图不完整时，请重新下载地图数据。</Text>}>
+          <VStack spacing={10} frame={{maxWidth:"infinity"}}>
+            {mapData && point ? <ZStack clipShape={{type:"rect",cornerRadius:12}}>
+              <StreetMap w={264} h={110} lat={point.latitude} lon={point.longitude} vector={mapData} style={mapStyle} streets={streets} mpp={4/zoom} top={3} />
+              <Circle fill="#FFFFFF" frame={{width:15,height:15}} />
+              <Circle fill="#0A84FF" frame={{width:10,height:10}} />
+            </ZStack> : <Text font="footnote" foregroundStyle="secondaryLabel">刷新位置并下载地图后可实时预览缩放。</Text>}
+            <HStack><Text>地图缩放</Text><Spacer/><Text>{Math.round(zoom*100)}%</Text>
+              <Button buttonStyle="borderless" title="重置" action={()=>setZoom(1)} />
+            </HStack>
+            <HStack spacing={10}>
+              <Button buttonStyle="borderless" title="缩小" disabled={zoom<=0.5} action={()=>setZoom(Math.max(0.5,zoom-0.25))} />
+              <Slider min={0.5} max={2} step={0.25} value={zoom} onChanged={setZoom} />
+              <Button buttonStyle="borderless" title="放大" disabled={zoom>=2} action={()=>setZoom(Math.min(2,zoom+0.25))} />
+            </HStack>
+          </VStack>
           <Button action={() => preview("systemSmall")}>
             <Label title="小号" systemImage="square" />
           </Button>

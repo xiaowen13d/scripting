@@ -1,7 +1,6 @@
 import { RefreshWeather } from "./app_intents";
 import {
   Button,
-  Canvas,
   Circle,
   Device,
   HStack,
@@ -29,7 +28,8 @@ import {
   skyInfo,
 } from "./lib/core";
 import { MapStyle } from "./lib/map";
-import { VectorMapData, drawVectorMap, loadVectorMap, mapPalette } from "./lib/vectorMap";
+import { StreetMap } from "./lib/streetLayer";
+import { VectorMapData, loadVectorMap, readCached } from "./lib/vectorMap";
 import { WeatherIcon, iconKindFor } from "./lib/weatherIcon";
 import type { IconKind } from "./lib/weatherIcon";
 
@@ -254,7 +254,7 @@ type Ctx = {
   layout: Layout;
   /** 当前定位（地图视口中心） */
   center: GeoPoint | null;
-  /** 周边矢量地图数据（道路 / 水系 / 绿地，不含任何文字） */
+  /** 周边矢量地图数据（道路 / 水系 / 绿地） */
   vector: VectorMapData | null;
   mapStyle: MapStyle;
   rain: RainNote | null;
@@ -486,24 +486,20 @@ function FallbackMap({ w, h }: { w: number; h: number }) {
   );
 }
 
-// 下层：无地名矢量地图（以当前定位为中心、Canvas 自绘），顶部渐隐衔接上层，左下角带「地图」标志
-function MapStrip({ layout, center, vector, mapStyle, updated }: { layout: Layout; center: GeoPoint | null; vector: VectorMapData | null; mapStyle: MapStyle; updated: string }) {
+// 下层：矢量地图（以当前定位为中心、Canvas 自绘），顶部渐隐衔接上层，左下角带「地图」标志
+function MapStrip({ layout, center, vector, mapStyle, updated, streets }: { streets:boolean; layout: Layout; center: GeoPoint | null; vector: VectorMapData | null; mapStyle: MapStyle; updated: string }) {
   const f = layout.front;
   const w = layout.widgetW;
   const h = f.mapH;
   const scheme: "light" | "dark" = Device.colorScheme === "dark" ? "dark" : "light";
-  const pal = mapPalette(mapStyle, scheme);
+
   const mapLat = center?.latitude ?? vector?.lat ?? 0;
   const mapLon = center?.longitude ?? vector?.lon ?? 0;
 
   return (
     <ZStack alignment="top" frame={{ width: w, height: h }} clipShape="rect">
       {vector ? (
-        <Canvas
-          frame={{ width: w, height: h }}
-          opaque
-          draw={(ctx, size) => drawVectorMap(ctx, size, mapLat, mapLon, vector, pal, layout.mpp)}
-        />
+        <StreetMap w={w} h={h} lat={mapLat} lon={mapLon} vector={vector} style={mapStyle} streets={streets} mpp={layout.mpp} top={f.fadeH*0.68} />
       ) : (
         <FallbackMap w={w} h={h} />
       )}
@@ -664,7 +660,7 @@ function WeatherFace({ c }: { c: Ctx }) {
       {/* 底部地图独立成底层：用 Spacer 把地图压到最底部，避免真机 ZStack 对齐偏差导致地图上浮 */}
       <VStack spacing={0} frame={{ width: l.widgetW, height: l.widgetH, alignment: "bottom" }}>
         <Spacer />
-        <MapStrip layout={l} center={c.center} vector={c.vector} mapStyle={c.mapStyle} updated={c.updated} />
+        <MapStrip streets={c.data.settings.streets} layout={l} center={c.center} vector={c.vector} mapStyle={c.mapStyle} updated={c.updated} />
       </VStack>
 
       <VStack
@@ -829,6 +825,7 @@ function WidgetView({
 async function run() {
   const data = await collectData();
   const layout = getLayout(Widget.family, !!data.rain);
+  layout.mpp /= data.settings.zoom;
   // 矢量地图按当前定位取数并缓存；离线时退回上一次缓存，再不行才用内置示意图。
   // 小组件扩展的运行时间有限，地图最多等待 7 秒，超时先用缓存 / 示意图呈现，后台继续下载并缓存。
   const vector = data.point
@@ -845,7 +842,7 @@ async function run() {
       ])
     : null;
 
-  Widget.present(<WidgetView data={data} layout={layout} vector={vector} />, {
+  Widget.present(<WidgetView data={data} layout={layout} vector={vector ?? (data.point ? readCached() : null)} />, {
     policy: "after",
     date: new Date(Date.now() + 5 * 60 * 1000),
   });

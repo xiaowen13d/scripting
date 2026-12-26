@@ -15,6 +15,8 @@ export const KEYS = {
   geocodeAt: "cache.geocodeAt",
   mapKeyPrefix: "cache.mapKey.",
   mapSource: "cache.mapSource",
+  streets: "map.streets",
+  zoom: "map.zoom",
   mapStyle: "map.style",
   /** 当前 Scripting 版本是否支持给地图快照指定样式（true / false），未探测过时不存 */
   mapKitStyle: "cache.mapKitStyle",
