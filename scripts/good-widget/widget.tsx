@@ -364,7 +364,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
           </ZStack>
 
           <GlassCard w={54} h={82} dark={dark}>
-            <VStack alignment="leading" spacing={1} padding={{ leading: 6, trailing: 6, top: 8, bottom: 7 }} frame={{ width: 54, height: 82, alignment: "topLeading" }}>
+            <VStack alignment="leading" spacing={0} padding={{ leading: 6, trailing: 6, top: 7, bottom: 7 }} frame={{ width: 54, height: 82, alignment: "topLeading" }}>
               <HStack spacing={3}><Text font={9} foregroundStyle="#FF9F0A">▲</Text><Text font={11} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.max == null ? "--°" : `${d.max}°C`}</Text></HStack>
               <Text font={9} foregroundStyle={ink2}>最高</Text>
               <Spacer />
