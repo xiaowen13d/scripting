@@ -68,8 +68,8 @@ function iconFor(code: number, isDay: boolean): string {
 
 function verdict(code: number, temp: number | null): string {
   if (code >= 95) return "有雷雨"
-  if (code >= 51 && code <= 82) return "有雨"
   if (code >= 71 && code <= 77) return "有雪"
+  if ([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return "有雨"
   if (temp != null && temp >= 33) return "很热"
   if (temp != null && temp <= 5) return "很冷"
   if (code === 0) return "很好"
@@ -101,7 +101,7 @@ async function loadData(): Promise<Data> {
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${point.latitude}&longitude=${point.longitude}` +
       `&current=temperature_2m,weather_code,is_day` +
-      `&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=1`
+      `&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`
     const resp = await fetch(url, { timeout: 8 })
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
     const j = await resp.json()
@@ -443,7 +443,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
       widgetBackground={BG as any}
     >
       <HStack spacing={4}>
-        <Text font={small ? 17 : 20} fontWeight="bold" foregroundStyle="#FFFFFF">Good</Text>
+        <Text font={small ? 17 : 20} fontWeight="bold" foregroundStyle="#FFFFFF">{Storage.get<string>("good-widget.name.v1") || "Good"}</Text>
         <Text font={small ? 17 : 20} fontWeight="bold" foregroundStyle="rgba(255,255,255,0.55)">{greeting(now.getHours())}</Text>
       </HStack>
 
@@ -510,8 +510,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
 }
 
 async function run() {
-  await autoScanBuds()
-  const d = await loadData()
+  const [, d] = await Promise.all([autoScanBuds(), loadData()])
   Widget.present(<View d={d} small={Widget.family === "systemSmall"} />, {
     policy: "after",
     date: new Date(Date.now() + 15 * 60 * 1000),
