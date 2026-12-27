@@ -326,7 +326,8 @@ function View({ d, small }: { d: Data; small: boolean }) {
     : "耳机 --%"
   const pw = small ? 38 : 52
   const ph = small ? 92 : 96
-  const dark = d.isDay
+  const theme = Storage.get<string>("good-widget.theme.v1") || "auto"
+  const dark = theme === "day" ? true : theme === "night" ? false : d.isDay
   const ink = dark ? "#101613" : "#FFFFFF"
   const ink2 = dark ? "rgba(16,22,19,0.55)" : "rgba(255,255,255,0.60)"
   const bg = dark
@@ -363,7 +364,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
           </ZStack>
 
           <GlassCard w={54} h={82} dark={dark}>
-            <VStack alignment="leading" spacing={1} padding={{ leading: 6, trailing: 6, top: 9, bottom: 9 }} frame={{ width: 54, height: 82, alignment: "topLeading" }}>
+            <VStack alignment="leading" spacing={1} padding={{ leading: 6, trailing: 6, top: 8, bottom: 7 }} frame={{ width: 54, height: 82, alignment: "topLeading" }}>
               <HStack spacing={3}><Text font={9} foregroundStyle="#FF9F0A">▲</Text><Text font={11} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.max == null ? "--°" : `${d.max}°C`}</Text></HStack>
               <Text font={9} foregroundStyle={ink2}>最高</Text>
               <Spacer />

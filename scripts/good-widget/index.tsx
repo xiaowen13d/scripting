@@ -46,6 +46,7 @@ async function scanBuds(): Promise<string> {
 }
 
 function ConfigPage() {
+  const [theme, setTheme] = useState<string>(Storage.get<string>("good-widget.theme.v1") || "auto")
   const [name, setName] = useState<string>(Storage.get<string>("good-widget.name.v1") || "Good")
   const battText = cacheBattery()
   const save = (v: string) => {
@@ -63,6 +64,19 @@ function ConfigPage() {
             <Spacer />
             <Text fontWeight="bold">{`${name.trim() || "Good"} 夜晚`}</Text>
           </HStack>
+        </Section>
+        <Section header={<Text>外观</Text>} footer={<Text>自动按天气昼夜切换，也可以手动固定白天或夜间。</Text>}>
+          {([["auto", "自动"], ["day", "白天"], ["night", "夜间"]] as any[]).map(([v, label]: any) => (
+            <Button
+              key={v}
+              title={`${theme === v ? "✓ " : ""}${label}`}
+              action={() => {
+                setTheme(v)
+                Storage.set("good-widget.theme.v1", v)
+                Widget.reloadAll()
+              }}
+            />
+          ))}
         </Section>
         <Section header={<Text>电量</Text>}>
           <HStack>
