@@ -121,6 +121,25 @@ async function loadData(): Promise<Data> {
 }
 
 
+
+// 通用蓝牙耳机：标准 Battery Service (0x180F / 0x2A19)
+// 覆盖小米/Redmi、华为/荣耀、OPPO/一加、vivo、索尼、Bose、JBL、漫步者、QCY、倍思等
+// 支持标准电量服务的型号；私有协议（部分华为/小米双耳分开显示）只能读到整机电量。
+async function readGenericBattery(BCM: any, p: any): Promise<number | null> {
+  try {
+    const conn = BCM.connect ? await BCM.connect(p) : p?.connect ? await p.connect() : null
+    const target = conn ?? p
+    const services = target?.discoverServices ? await target.discoverServices(["180F"]) : target?.services
+    const svc = Array.isArray(services) ? services.find((x: any) => String(x?.uuid ?? x?.identifier ?? "").toUpperCase().includes("180F")) : null
+    const chars = svc?.discoverCharacteristics ? await svc.discoverCharacteristics(["2A19"]) : svc?.characteristics
+    const ch = Array.isArray(chars) ? chars.find((x: any) => String(x?.uuid ?? x?.identifier ?? "").toUpperCase().includes("2A19")) : null
+    const val = ch?.readValue ? await ch.readValue() : ch?.value
+    const bytes: number[] = val?.toIntArray?.() ?? (Array.isArray(val) ? val : [])
+    try { BCM.disconnect?.(p) } catch {}
+    return bytes.length && bytes[0] >= 0 && bytes[0] <= 100 ? bytes[0] : null
+  } catch { return null }
+}
+
 async function autoScanBuds(): Promise<void> {
   const BCM = (globalThis as any).BluetoothCentralManager
   if (!BCM) return
@@ -134,13 +153,21 @@ async function autoScanBuds(): Promise<void> {
     }
     setTimeout(finish, 3000)
     try {
-      BCM.startScan((p: any, adv: any) => {
+      BCM.startScan(async (p: any, adv: any) => {
         try {
           const ownId = Storage.get<string>("good-widget.buds-id.v1")
           const pid = p?.identifier ?? p?.id ?? p?.uuid
           if (ownId && pid && String(pid) !== ownId) return
           const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
-          if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) return
+          if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) {
+          const gp = await readGenericBattery(BCM, p)
+          if (gp == null) return
+          Storage.set("good-widget.buds.v1", { left: gp, right: gp, case: null, at: Date.now() })
+          const gid = p?.identifier ?? p?.id ?? p?.uuid
+          if (gid) Storage.set("good-widget.buds-id.v1", String(gid))
+          finish()
+          return
+        }
           const nib = (v: number) => (v >= 0 && v <= 10 ? v * 10 : null)
           const right = nib(bytes[8] >> 4)
           const left = nib(bytes[8] & 0x0f)
