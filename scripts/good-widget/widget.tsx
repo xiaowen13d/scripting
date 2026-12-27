@@ -26,6 +26,7 @@ type Data = {
 const CACHE_KEY = "good-widget.weather.v1"
 const LOC_KEY = "good-widget.location.v1"
 const BATT_KEY = "good-widget.battery.v1"
+const BUDS_KEY = "good-widget.buds.v1"
 
 const BG = {
   gradient: [
@@ -148,6 +149,10 @@ function View({ d, small }: { d: Data; small: boolean }) {
       : typeof cachedBatt === "number"
         ? cachedBatt
         : null
+  const buds = Storage.get<any>(BUDS_KEY)
+  const budsText = buds
+    ? `耳机 ${buds.left ?? "--"}/${buds.right ?? "--"}%${buds.case != null ? ` 盒${buds.case}%` : ""}`
+    : "耳机 --%"
   const pw = small ? 38 : 52
   const ph = small ? 92 : 104
 
@@ -197,11 +202,19 @@ function View({ d, small }: { d: Data; small: boolean }) {
         </Pill>
 
         {!small && (
-          <VStack alignment="leading" spacing={2}>
-            <Text font={34} fontWeight="semibold" foregroundStyle="#FFFFFF">{WEEK[now.getDay()]}</Text>
-            <Text font={14} foregroundStyle="rgba(255,255,255,0.60)" monospacedDigit>
+          <VStack alignment="leading" spacing={3}>
+            <Text font={30} fontWeight="semibold" foregroundStyle="#FFFFFF">{WEEK[now.getDay()]}</Text>
+            <Text font={13} foregroundStyle="rgba(255,255,255,0.60)" monospacedDigit>
               {`${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}
             </Text>
+            <HStack spacing={5}>
+              <Image systemName={batt == null ? "battery.50" : batt >= 90 ? "battery.100" : batt >= 60 ? "battery.75" : batt >= 35 ? "battery.50" : batt >= 15 ? "battery.25" : "battery.0"} font={14} foregroundStyle={batt != null && batt <= 20 ? "#FF453A" : "#30D158"} />
+              <Text font={12} foregroundStyle="#FFFFFF" monospacedDigit>{batt == null ? "手机 --%" : `手机 ${batt}%`}</Text>
+            </HStack>
+            <HStack spacing={5}>
+              <Image systemName="airpods" font={13} foregroundStyle="#FFFFFF" />
+              <Text font={12} foregroundStyle="#FFFFFF" monospacedDigit lineLimit={1}>{budsText}</Text>
+            </HStack>
           </VStack>
         )}
       </HStack>
@@ -211,20 +224,10 @@ function View({ d, small }: { d: Data; small: boolean }) {
           {`Today's weather is ${verdict(d.code, d.temp)}`}
         </Text>
         <Spacer />
-        {true && (
-          <HStack
-            spacing={5}
-            padding={{ top: 5, bottom: 5, leading: 10, trailing: 10 }}
-            background="rgba(255,255,255,0.10)"
-            clipShape={{ type: "rect", cornerRadius: 12 } as any}
-          >
-            <Text font={12} foregroundStyle="#FFFFFF" monospacedDigit>{batt == null ? "--%" : `${batt}%`}</Text>
-            <Image
-              systemName={batt == null ? "battery.50" : batt >= 90 ? "battery.100" : batt >= 60 ? "battery.75" : batt >= 35 ? "battery.50" : batt >= 15 ? "battery.25" : "battery.0"}
-              font={15}
-              foregroundStyle={batt != null && batt <= 20 ? "#FF453A" : "#30D158"}
-            />
-          </HStack>
+        {small && (
+          <Text font={11} foregroundStyle="rgba(255,255,255,0.85)" monospacedDigit>
+            {`${batt == null ? "--%" : `${batt}%`} · ${budsText}`}
+          </Text>
         )}
       </HStack>
     </VStack>
