@@ -163,18 +163,17 @@ function DrawnIcon({ kind }: { kind: string }) {
           ctx.lineTo(sz.width / 2 + 2, sz.height - 3)
           ctx.stroke()
         } else if (kind === "buds") {
-          // earbuds: two buds, round head + stem
-          const bud = (cx: number, dir: number) => {
-            ctx.beginPath()
-            ctx.arc(cx, 5, 3.4, Math.PI * 0.15, Math.PI * 1.55)
-            ctx.stroke()
-            ctx.beginPath()
-            ctx.moveTo(cx + dir * 2.6, 6.4)
-            ctx.lineTo(cx + dir * 2.6, 14.4)
-            ctx.stroke()
-          }
-          bud(4.6, 1)
-          bud(11.4, -1)
+          // E5 charging case: rounded box + lid line + green dot
+          rr(1, 2.5, sz.width - 2, sz.height - 4, 4.5)
+          ctx.stroke()
+          ctx.beginPath()
+          ctx.moveTo(1.4, 7)
+          ctx.lineTo(sz.width - 1.4, 7)
+          ctx.stroke()
+          ctx.beginPath()
+          ctx.fillStyle = "#30D158"
+          ctx.arc(sz.width / 2, 11.4, 1.5, 0, Math.PI * 2)
+          ctx.fill()
         } else {
           // watch: straps + case + crown
           ctx.beginPath()
