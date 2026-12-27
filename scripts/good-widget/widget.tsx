@@ -265,10 +265,13 @@ function BattCapsule({ pct, color, icon, dark }: any) {
           ctx.lineWidth = 1
           ctx.stroke()
           if (frac > 0) {
-            const fh = Math.max(14, (sz.height - 4) * frac)
-            rr(2, sz.height - 2 - fh, sz.width - 4, fh, Math.min(9, fh / 2))
+            const fh = (sz.height - 4) * frac
+            ctx.save()
+            rr(2, 2, sz.width - 4, sz.height - 4, 10)
+            ctx.clip()
             ctx.fillStyle = c
-            ctx.fill()
+            ctx.fillRect(2, sz.height - 2 - fh, sz.width - 4, fh)
+            ctx.restore()
           }
         }}
       />
@@ -341,7 +344,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
         widgetBackground={bg as any}
       >
         <HStack alignment="center">
-          <Text font={20} fontWeight="bold" foregroundStyle={ink}>Good</Text>
+          <Text font={20} fontWeight="bold" foregroundStyle={ink}>{Storage.get<string>("good-widget.name.v1") || "Good"}</Text>
           <Text font={20} fontWeight="bold" foregroundStyle={ink2}>{` ${greeting(now.getHours())}`}</Text>
           <Spacer />
           <Text font={13} fontWeight="semibold" foregroundStyle={ink}>{WEEK[now.getDay()]}</Text>
@@ -360,7 +363,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
           </ZStack>
 
           <GlassCard w={54} h={82} dark={dark}>
-            <VStack alignment="leading" spacing={1} padding={{ leading: 9, top: 9, bottom: 9 }} frame={{ width: 54, height: 82, alignment: "leading" }}>
+            <VStack alignment="leading" spacing={1} padding={{ leading: 8, trailing: 8, top: 9, bottom: 9 }} frame={{ width: 54, height: 82, alignment: "topLeading" }}>
               <HStack spacing={3}><Text font={9} foregroundStyle="#FF9F0A">▲</Text><Text font={12} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.max == null ? "--°" : `${d.max}°C`}</Text></HStack>
               <Text font={9} foregroundStyle={ink2}>最高</Text>
               <Spacer />
@@ -374,7 +377,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
           <GlassCard w={76} h={82} dark={dark}>
             <VStack spacing={2} frame={{ width: 76, height: 82, alignment: "center" }}>
               <Text font={20} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{`${hh}:${mm}`}</Text>
-              <Text font={10} foregroundStyle={ink2} monospacedDigit>{`${WEEK[now.getDay()]} · ${now.getMonth() + 1}月${now.getDate()}日`}</Text>
+              <Text font={9} foregroundStyle={ink2} monospacedDigit lineLimit={1}>{`${WEEK[now.getDay()]} · ${now.getMonth() + 1}月${now.getDate()}日`}</Text>
             </VStack>
           </GlassCard>
 

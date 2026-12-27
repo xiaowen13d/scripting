@@ -1,5 +1,5 @@
 // index.tsx —— App 内运行：触发定位授权 + 刷新小组件
-import { Button, Navigation, NavigationStack, Script, Text, VStack, Widget } from "scripting"
+import { Button, HStack, List, Navigation, NavigationStack, Script, Section, Spacer, Text, TextField, VStack, Widget, useState } from "scripting"
 
 function cacheBattery(): string {
   try {
@@ -45,39 +45,59 @@ async function scanBuds(): Promise<string> {
   })
 }
 
-async function run() {
+function ConfigPage() {
+  const [name, setName] = useState<string>(Storage.get<string>("good-widget.name.v1") || "Good")
   const battText = cacheBattery()
-  await Navigation.present(
+  const save = (v: string) => {
+    setName(v)
+    Storage.set("good-widget.name.v1", v.trim() || "Good")
+    Widget.reloadAll()
+  }
+  return (
     <NavigationStack>
-      <VStack spacing={16} padding={20} alignment="leading">
-        <Text font={"headline"}>Good 小组件</Text>
-        <Text font={"footnote"} foregroundStyle={"secondaryLabel"}>
-          中号为主：Good 问候、三根竖条（当前天气 / 最高最低 / 时间）、星期日期、电量。天气来自定位 + Open-Meteo，免 Key。先点下面授权定位，再把小组件加到主屏幕。
-        </Text>
-        <Text font={"footnote"} foregroundStyle={"secondaryLabel"}>
-          {`当前电量：${battText}（已缓存给小组件）`}
-        </Text>
-        <Button
-          title="授权定位并刷新"
-          action={async () => {
-            try {
-              await Location.requestCurrent({ forceRequest: true })
-            } catch {}
-            cacheBattery()
-            Widget.reloadAll()
-          }}
-        />
-        <Button
-          title="扫描耳机电量"
-          action={async () => {
-            const msg = await scanBuds()
-            await Dialog.alert(msg)
-          }}
-        />
-        <Button title="刷新主屏幕小组件" action={() => Widget.reloadAll()} />
-      </VStack>
+      <List navigationTitle="GoodWidget" navigationBarTitleDisplayMode="large">
+        <Section header={<Text>小组件名称</Text>} footer={<Text>显示在小组件左上角，改完自动刷新。留空恢复 Good。</Text>}>
+          <TextField title="名称" prompt="Good" value={name} onChanged={save} autocorrectionDisabled={true} />
+          <HStack>
+            <Text foregroundStyle="secondaryLabel">预览</Text>
+            <Spacer />
+            <Text fontWeight="bold">{`${name.trim() || "Good"} 夜晚`}</Text>
+          </HStack>
+        </Section>
+        <Section header={<Text>电量</Text>}>
+          <HStack>
+            <Text>手机电量</Text>
+            <Spacer />
+            <Text foregroundStyle="secondaryLabel">{battText}</Text>
+          </HStack>
+          <Button
+            title="扫描耳机电量"
+            action={async () => {
+              const msg = await scanBuds()
+              await Dialog.alert(msg)
+            }}
+          />
+        </Section>
+        <Section header={<Text>天气</Text>} footer={<Text>定位 + Open-Meteo，免 Key。授权后把中号小组件加到主屏幕。</Text>}>
+          <Button
+            title="授权定位并刷新"
+            action={async () => {
+              try {
+                await Location.requestCurrent({ forceRequest: true })
+              } catch {}
+              cacheBattery()
+              Widget.reloadAll()
+            }}
+          />
+          <Button title="刷新主屏幕小组件" action={() => Widget.reloadAll()} />
+        </Section>
+      </List>
     </NavigationStack>
   )
+}
+
+async function run() {
+  await Navigation.present(<ConfigPage />)
   Script.exit()
 }
 
