@@ -120,6 +120,37 @@ async function loadData(): Promise<Data> {
   }
 }
 
+
+async function autoScanBuds(): Promise<void> {
+  const BCM = (globalThis as any).BluetoothCentralManager
+  if (!BCM) return
+  await new Promise<void>((resolve) => {
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      try { BCM.stopScan().catch(() => {}) } catch {}
+      resolve()
+    }
+    setTimeout(finish, 3000)
+    try {
+      BCM.startScan((_p: any, adv: any) => {
+        try {
+          const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
+          if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) return
+          const nib = (v: number) => (v >= 0 && v <= 10 ? v * 10 : null)
+          const right = nib(bytes[8] >> 4)
+          const left = nib(bytes[8] & 0x0f)
+          const casePct = nib(bytes[9] >> 4)
+          if (left == null && right == null && casePct == null) return
+          Storage.set(BUDS_KEY, { left, right, case: casePct, at: Date.now() })
+          finish()
+        } catch {}
+      }, { allowDuplicates: true }).catch(() => finish())
+    } catch { finish() }
+  })
+}
+
 const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
 const MONTH = ["一月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"]
 
@@ -479,6 +510,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
 }
 
 async function run() {
+  await autoScanBuds()
   const d = await loadData()
   Widget.present(<View d={d} small={Widget.family === "systemSmall"} />, {
     policy: "after",
