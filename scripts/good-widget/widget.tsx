@@ -78,7 +78,7 @@ function verdict(code: number, temp: number | null): string {
 }
 
 function greeting(h: number): string {
-  if (h >= 5 && h < 11) return "早晨"
+  if (h >= 5 && h < 11) return "早安"
   if (h >= 11 && h < 13) return "中午"
   if (h >= 13 && h < 18) return "下午"
   if (h >= 18 && h < 23) return "夜晚"
@@ -134,7 +134,7 @@ function Pill({ fill, w, h, children }: any) {
 
 
 
-function DrawnIcon({ kind }: { kind: string }) {
+function DrawnIcon({ kind, dark }: { kind: string; dark?: boolean }) {
   const w = kind === "watch" ? 13 : kind === "buds" ? 16 : 11
   const h = 16
   return (
@@ -142,8 +142,8 @@ function DrawnIcon({ kind }: { kind: string }) {
       opaque={false}
       frame={{ width: w, height: h }}
       draw={(ctx: any, sz: any) => {
-        ctx.strokeStyle = "rgba(255,255,255,0.9)"
-        ctx.fillStyle = "rgba(255,255,255,0.9)"
+        ctx.strokeStyle = dark ? "rgba(16,22,19,0.9)" : "rgba(255,255,255,0.9)"
+        ctx.fillStyle = dark ? "rgba(16,22,19,0.9)" : "rgba(255,255,255,0.9)"
         ctx.lineWidth = 1.3
         ctx.lineCap = "round"
         const rr = (x: number, y: number, rw: number, rh: number, r: number) => {
@@ -237,6 +237,62 @@ function Ring({ pct, color, label, icon }: { pct: number | null; color: string; 
   )
 }
 
+
+function BattCapsule({ pct, color, icon, dark }: any) {
+  const w = 30
+  const h = 54
+  const frac = pct == null ? 0 : Math.min(1, Math.max(0, pct / 100))
+  const c = pct != null && pct <= 20 ? "#FF453A" : color
+  return (
+    <VStack spacing={3} alignment="center">
+      <Canvas
+        opaque={false}
+        frame={{ width: w, height: h }}
+        draw={(ctx: any, sz: any) => {
+          const rr = (x: number, y: number, rw: number, rh: number, r: number) => {
+            ctx.beginPath()
+            ctx.moveTo(x + r, y)
+            ctx.lineTo(x + rw - r, y); ctx.arc(x + rw - r, y + r, r, -Math.PI / 2, 0)
+            ctx.lineTo(x + rw, y + rh - r); ctx.arc(x + rw - r, y + rh - r, r, 0, Math.PI / 2)
+            ctx.lineTo(x + r, y + rh); ctx.arc(x + r, y + rh - r, r, Math.PI / 2, Math.PI)
+            ctx.lineTo(x, y + r); ctx.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5)
+            ctx.closePath()
+          }
+          rr(0.7, 0.7, sz.width - 1.4, sz.height - 1.4, 11)
+          ctx.fillStyle = dark ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.10)"
+          ctx.fill()
+          ctx.strokeStyle = dark ? "rgba(255,255,255,0.65)" : "rgba(255,255,255,0.22)"
+          ctx.lineWidth = 1
+          ctx.stroke()
+          if (frac > 0) {
+            const fh = Math.max(14, (sz.height - 4) * frac)
+            rr(2, sz.height - 2 - fh, sz.width - 4, fh, 9)
+            ctx.fillStyle = c
+            ctx.fill()
+          }
+        }}
+      />
+      <DrawnIcon kind={icon} dark={dark} />
+      <Text font={10} fontWeight="semibold" foregroundStyle={dark ? "#101613" : "#FFFFFF"} monospacedDigit>
+        {pct == null ? "--%" : `${pct}%`}
+      </Text>
+    </VStack>
+  )
+}
+
+function GlassCard({ w, h, dark, children }: any) {
+  return (
+    <ZStack frame={{ width: w, height: h }}>
+      <RoundedRectangle
+        fill={dark ? "rgba(255,255,255,0.42)" : "rgba(255,255,255,0.08)"}
+        cornerRadius={18}
+        frame={{ width: w, height: h }}
+      />
+      {children}
+    </ZStack>
+  )
+}
+
 function View({ d, small }: { d: Data; small: boolean }) {
   const now = new Date()
   const hh = String(now.getHours()).padStart(2, "0")
@@ -267,6 +323,81 @@ function View({ d, small }: { d: Data; small: boolean }) {
     : "耳机 --%"
   const pw = small ? 38 : 52
   const ph = small ? 92 : 96
+  const dark = d.isDay
+  const ink = dark ? "#101613" : "#FFFFFF"
+  const ink2 = dark ? "rgba(16,22,19,0.55)" : "rgba(255,255,255,0.60)"
+  const bg = dark
+    ? { gradient: [{ color: "#7FC4F5", location: 0 }, { color: "#BFE6FB", location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }
+    : { gradient: [{ color: "#0B2E2A", location: 0 }, { color: "#0E4A44", location: 0.55 }, { color: "#08211F", location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }
+  const cond = d.code === 0 ? "晴" : d.code <= 2 ? "多云" : d.code === 3 ? "阴" : d.code >= 95 ? "雷雨" : d.code >= 71 && d.code <= 77 ? "雪" : "雨"
+
+  if (!small) {
+    return (
+      <VStack
+        alignment="leading"
+        spacing={7}
+        padding={{ top: 11, leading: 14, trailing: 14, bottom: 11 }}
+        frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
+        widgetBackground={bg as any}
+      >
+        <HStack alignment="center">
+          <Text font={20} fontWeight="bold" foregroundStyle={ink}>Good</Text>
+          <Text font={20} fontWeight="bold" foregroundStyle={ink2}>{` ${greeting(now.getHours())}`}</Text>
+          <Spacer />
+          <Text font={13} fontWeight="semibold" foregroundStyle={ink}>{WEEK[now.getDay()]}</Text>
+          <Text font={13} foregroundStyle={ink2} monospacedDigit>{`  ${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}</Text>
+        </HStack>
+
+        <HStack spacing={7} alignment="top">
+          <ZStack frame={{ width: 84, height: 86 }}>
+            <RoundedRectangle fill={{ gradient: dark ? [{ color: "#2F9BF0", location: 0 }, { color: "#8FD0FA", location: 1 }] : [{ color: "#10283F", location: 0 }, { color: "#2A4A63", location: 1 }], startPoint: { x: 0.5, y: 0 }, endPoint: { x: 0.5, y: 1 } } as any} cornerRadius={17} frame={{ width: 84, height: 86 }} />
+            <VStack alignment="leading" spacing={1} padding={{ leading: 10, top: 7, bottom: 6 }} frame={{ width: 84, height: 86, alignment: "leading" }}>
+              <HStack><Spacer /><Image systemName={iconFor(d.code, d.isDay)} font={24} foregroundStyle={dark ? "#FFD21F" : "#FFE9A8"} /></HStack>
+              <Spacer />
+              <Text font={24} fontWeight="semibold" foregroundStyle={dark ? "#101613" : "#FFFFFF"} monospacedDigit>{d.temp == null ? "--°C" : `${d.temp}°C`}</Text>
+              <Text font={10} foregroundStyle={dark ? "rgba(16,22,19,0.65)" : "rgba(255,255,255,0.75)"}>{`${cond} · ${dark ? "白天" : "夜间"}`}</Text>
+            </VStack>
+          </ZStack>
+
+          <GlassCard w={56} h={86} dark={dark}>
+            <VStack alignment="leading" spacing={1} padding={{ leading: 9, top: 9, bottom: 9 }} frame={{ width: 56, height: 86, alignment: "leading" }}>
+              <HStack spacing={3}><Text font={9} foregroundStyle="#FF9F0A">▲</Text><Text font={15} fontWeight="semibold" foregroundStyle={ink} monospacedDigit>{d.max == null ? "--°" : `${d.max}°C`}</Text></HStack>
+              <Text font={9} foregroundStyle={ink2}>最高</Text>
+              <Spacer />
+              <RoundedRectangle fill={dark ? "rgba(16,22,19,0.15)" : "rgba(255,255,255,0.18)"} cornerRadius={1} frame={{ width: 38, height: 1 }} />
+              <Spacer />
+              <HStack spacing={3}><Text font={9} foregroundStyle="#64D2FF">▼</Text><Text font={15} fontWeight="semibold" foregroundStyle={ink} monospacedDigit>{d.min == null ? "--°" : `${d.min}°C`}</Text></HStack>
+              <Text font={9} foregroundStyle={ink2}>最低</Text>
+            </VStack>
+          </GlassCard>
+
+          <GlassCard w={80} h={86} dark={dark}>
+            <VStack spacing={2} frame={{ width: 80, height: 86, alignment: "center" }}>
+              <Text font={30} fontWeight="semibold" foregroundStyle={ink} monospacedDigit>{`${hh}:${mm}`}</Text>
+              <Text font={10} foregroundStyle={ink2} monospacedDigit>{`${WEEK[now.getDay()]} · ${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}</Text>
+            </VStack>
+          </GlassCard>
+
+          <HStack spacing={6} alignment="top">
+            <BattCapsule pct={batt} color="#2EE6A8" icon="phone" dark={dark} />
+            <BattCapsule pct={budsPct} color="#2E9BFF" icon="buds" dark={dark} />
+            <BattCapsule pct={watchPct} color="#C9D4D8" icon="watch" dark={dark} />
+          </HStack>
+        </HStack>
+
+        <ZStack frame={{ maxWidth: "infinity", height: 28 }}>
+          <RoundedRectangle fill={dark ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.08)"} cornerRadius={14} frame={{ maxWidth: "infinity", height: 28 }} />
+          <HStack spacing={8} alignment="center" padding={{ leading: 12, trailing: 12 }} frame={{ maxWidth: "infinity", height: 28, alignment: "leading" }}>
+            <Image systemName={iconFor(d.code, d.isDay)} font={13} foregroundStyle={ink} />
+            <RoundedRectangle fill={dark ? "rgba(16,22,19,0.20)" : "rgba(255,255,255,0.25)"} cornerRadius={1} frame={{ width: 1, height: 14 }} />
+            <Text font={12} foregroundStyle={ink} lineLimit={1}>{`Today's weather is ${verdict(d.code, d.temp)}`}</Text>
+            <Spacer />
+            <Text font={13} foregroundStyle={ink2}>›</Text>
+          </HStack>
+        </ZStack>
+      </VStack>
+    )
+  }
 
   return (
     <VStack
