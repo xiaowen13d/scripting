@@ -266,7 +266,7 @@ function BattCapsule({ pct, color, icon, dark }: any) {
           ctx.stroke()
           if (frac > 0) {
             const fh = Math.max(14, (sz.height - 4) * frac)
-            rr(2, sz.height - 2 - fh, sz.width - 4, fh, 9)
+            rr(2, sz.height - 2 - fh, sz.width - 4, fh, Math.min(9, fh / 2))
             ctx.fillStyle = c
             ctx.fill()
           }
@@ -349,9 +349,9 @@ function View({ d, small }: { d: Data; small: boolean }) {
         </HStack>
 
         <HStack spacing={7} alignment="top">
-          <ZStack frame={{ width: 72, height: 82 }}>
-            <RoundedRectangle fill={{ gradient: dark ? [{ color: "#2F9BF0", location: 0 }, { color: "#8FD0FA", location: 1 }] : [{ color: "#10283F", location: 0 }, { color: "#2A4A63", location: 1 }], startPoint: { x: 0.5, y: 0 }, endPoint: { x: 0.5, y: 1 } } as any} cornerRadius={16} frame={{ width: 72, height: 82 }} />
-            <VStack alignment="leading" spacing={1} padding={{ leading: 10, top: 7, bottom: 6 }} frame={{ width: 72, height: 82, alignment: "leading" }}>
+          <ZStack frame={{ width: 68, height: 82 }}>
+            <RoundedRectangle fill={{ gradient: dark ? [{ color: "#2F9BF0", location: 0 }, { color: "#8FD0FA", location: 1 }] : [{ color: "#10283F", location: 0 }, { color: "#2A4A63", location: 1 }], startPoint: { x: 0.5, y: 0 }, endPoint: { x: 0.5, y: 1 } } as any} cornerRadius={16} frame={{ width: 68, height: 82 }} />
+            <VStack alignment="leading" spacing={1} padding={{ leading: 10, top: 7, bottom: 6 }} frame={{ width: 68, height: 82, alignment: "leading" }}>
               <HStack><Spacer /><Image systemName={iconFor(d.code, d.isDay)} font={24} foregroundStyle={dark ? "#FFD21F" : "#FFE9A8"} /></HStack>
               <Spacer />
               <Text font={21} fontWeight="semibold" foregroundStyle={dark ? "#101613" : "#FFFFFF"} monospacedDigit>{d.temp == null ? "--°C" : `${d.temp}°C`}</Text>
@@ -359,22 +359,22 @@ function View({ d, small }: { d: Data; small: boolean }) {
             </VStack>
           </ZStack>
 
-          <GlassCard w={50} h={82} dark={dark}>
-            <VStack alignment="leading" spacing={1} padding={{ leading: 9, top: 9, bottom: 9 }} frame={{ width: 50, height: 82, alignment: "leading" }}>
-              <HStack spacing={3}><Text font={9} foregroundStyle="#FF9F0A">▲</Text><Text font={15} fontWeight="semibold" foregroundStyle={ink} monospacedDigit>{d.max == null ? "--°" : `${d.max}°C`}</Text></HStack>
+          <GlassCard w={54} h={82} dark={dark}>
+            <VStack alignment="leading" spacing={1} padding={{ leading: 9, top: 9, bottom: 9 }} frame={{ width: 54, height: 82, alignment: "leading" }}>
+              <HStack spacing={3}><Text font={9} foregroundStyle="#FF9F0A">▲</Text><Text font={12} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.max == null ? "--°" : `${d.max}°C`}</Text></HStack>
               <Text font={9} foregroundStyle={ink2}>最高</Text>
               <Spacer />
               <RoundedRectangle fill={dark ? "rgba(16,22,19,0.15)" : "rgba(255,255,255,0.18)"} cornerRadius={1} frame={{ width: 38, height: 1 }} />
               <Spacer />
-              <HStack spacing={3}><Text font={9} foregroundStyle="#64D2FF">▼</Text><Text font={15} fontWeight="semibold" foregroundStyle={ink} monospacedDigit>{d.min == null ? "--°" : `${d.min}°C`}</Text></HStack>
+              <HStack spacing={3}><Text font={9} foregroundStyle="#64D2FF">▼</Text><Text font={12} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.min == null ? "--°" : `${d.min}°C`}</Text></HStack>
               <Text font={9} foregroundStyle={ink2}>最低</Text>
             </VStack>
           </GlassCard>
 
-          <GlassCard w={72} h={82} dark={dark}>
-            <VStack spacing={2} frame={{ width: 72, height: 82, alignment: "center" }}>
-              <Text font={26} fontWeight="semibold" foregroundStyle={ink} monospacedDigit>{`${hh}:${mm}`}</Text>
-              <Text font={10} foregroundStyle={ink2} monospacedDigit>{`${WEEK[now.getDay()]} · ${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}</Text>
+          <GlassCard w={76} h={82} dark={dark}>
+            <VStack spacing={2} frame={{ width: 76, height: 82, alignment: "center" }}>
+              <Text font={20} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{`${hh}:${mm}`}</Text>
+              <Text font={10} foregroundStyle={ink2} monospacedDigit>{`${WEEK[now.getDay()]} · ${now.getMonth() + 1}月${now.getDate()}日`}</Text>
             </VStack>
           </GlassCard>
 
@@ -392,7 +392,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
             <RoundedRectangle fill={dark ? "rgba(16,22,19,0.20)" : "rgba(255,255,255,0.25)"} cornerRadius={1} frame={{ width: 1, height: 14 }} />
             <Text font={12} foregroundStyle={ink} lineLimit={1}>{`Today's weather is ${verdict(d.code, d.temp)}`}</Text>
             <Spacer />
-            <Text font={13} foregroundStyle={ink2}>›</Text>
+            <Text font={9} foregroundStyle={ink2}>›</Text>
           </HStack>
         </ZStack>
       </VStack>
