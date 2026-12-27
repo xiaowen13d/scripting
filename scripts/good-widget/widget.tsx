@@ -135,7 +135,7 @@ function Pill({ fill, w, h, children }: any) {
 
 
 function DrawnIcon({ kind }: { kind: string }) {
-  const w = kind === "watch" ? 13 : 11
+  const w = kind === "watch" ? 13 : kind === "buds" ? 16 : 11
   const h = 16
   return (
     <Canvas
@@ -162,6 +162,19 @@ function DrawnIcon({ kind }: { kind: string }) {
           ctx.moveTo(sz.width / 2 - 2, sz.height - 3)
           ctx.lineTo(sz.width / 2 + 2, sz.height - 3)
           ctx.stroke()
+        } else if (kind === "buds") {
+          // earbuds: two buds, round head + stem
+          const bud = (cx: number, dir: number) => {
+            ctx.beginPath()
+            ctx.arc(cx, 5, 3.4, Math.PI * 0.15, Math.PI * 1.55)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(cx + dir * 2.6, 6.4)
+            ctx.lineTo(cx + dir * 2.6, 14.4)
+            ctx.stroke()
+          }
+          bud(4.6, 1)
+          bud(11.4, -1)
         } else {
           // watch: straps + case + crown
           ctx.beginPath()
@@ -214,7 +227,7 @@ function Ring({ pct, color, label, icon }: { pct: number | null; color: string; 
         </Text>
       </ZStack>
       <HStack spacing={3} alignment="center">
-        {icon === "phone" || icon === "watch" ? (
+        {icon === "phone" || icon === "watch" || icon === "buds" ? (
           <DrawnIcon kind={icon} />
         ) : (
           <Image systemName={icon} font={10} foregroundStyle="rgba(255,255,255,0.85)" />
@@ -309,7 +322,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
             </Text>
             <HStack spacing={7} alignment="top">
               <Ring pct={batt} color="#30D158" icon="phone" label="手机" />
-              <Ring pct={budsPct} color="#64D2FF" icon="airpods" label={buds ? `${buds.left ?? "--"}/${buds.right ?? "--"}` : "耳机"} />
+              <Ring pct={budsPct} color="#64D2FF" icon="buds" label={buds ? `${buds.left ?? "--"}/${buds.right ?? "--"}` : "耳机"} />
               <Ring pct={watchPct} color="#FF9F0A" icon="watch" label="手表" />
             </HStack>
           </VStack>
