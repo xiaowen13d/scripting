@@ -1,1 +1,21 @@
-{"author":{"github":"xiaowen13d","name":"xiaowen13d"},"color":"rgba(14, 90, 110, 1)","description":"Good greeting, weather / temp range / time pills, weekday, battery. Medium and small.","entry":"index.tsx","icon":"cloud.moon.fill","localizedDescriptions":{"en":"Good greeting with weather, temperature range and time pills, weekday and battery. Location + Open-Meteo, no key needed. Medium and small.","zh":"Good 问候 + 三根竖条（当前天气、最高/最低温、时间）+ 星期日期 + 电量胶囊。定位 + Open-Meteo 免 Key，中号与小号。"},"localizedNames":{"en":"Good Widget","zh":"Good 小组件"},"name":"GoodWidget","permissions":[],"version":"1.0.0"}
+{
+  "author": {
+    "github": "xiaowen13d",
+    "name": "xiaowen13d"
+  },
+  "color": "rgba(14, 90, 110, 1)",
+  "description": "Good greeting, weather / temp range / time pills, weekday, battery. Medium and small.",
+  "entry": "index.tsx",
+  "icon": "cloud.moon.fill",
+  "localizedDescriptions": {
+    "en": "Good greeting with weather, temperature range and time pills, weekday and battery. Location + Open-Meteo, no key needed. Medium and small.",
+    "zh": "Good 问候 + 三根竖条（当前天气、最高/最低温、时间）+ 星期日期 + 电量胶囊。定位 + Open-Meteo 免 Key，中号与小号。"
+  },
+  "localizedNames": {
+    "en": "Good Widget",
+    "zh": "Good 小组件"
+  },
+  "name": "GoodWidget",
+  "permissions": [],
+  "version": "1.0.1"
+}

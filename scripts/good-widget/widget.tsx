@@ -3,7 +3,6 @@
 // 数据：定位 + Open-Meteo（免 Key）；失败用缓存，再不行显示 --。
 // 只用小组件扩展安全视图：不用 UIGlass / gradient()，渐变走 ShapeStyle 对象。
 import {
-  Device,
   HStack,
   Image,
   RoundedRectangle,
@@ -26,6 +25,7 @@ type Data = {
 
 const CACHE_KEY = "good-widget.weather.v1"
 const LOC_KEY = "good-widget.location.v1"
+const BATT_KEY = "good-widget.battery.v1"
 
 const BG = {
   gradient: [
@@ -134,8 +134,20 @@ function View({ d, small }: { d: Data; small: boolean }) {
   const now = new Date()
   const hh = String(now.getHours()).padStart(2, "0")
   const mm = String(now.getMinutes()).padStart(2, "0")
-  const level = (Device as any).batteryLevel
-  const batt = typeof level === "number" && level >= 0 ? Math.round(level * 100) : null
+  // Device 是注入的全局对象，不能从 "scripting" 导入（导入的那个没有 batteryLevel）。
+  // 小组件扩展里读不到时退回 App 内运行时缓存的电量。
+  let level: any = null
+  try { level = (globalThis as any).Device?.batteryLevel } catch {}
+  if (typeof level === "number" && level >= 0) {
+    Storage.set(BATT_KEY, Math.round(level * 100))
+  }
+  const cachedBatt = Storage.get<number>(BATT_KEY)
+  const batt =
+    typeof level === "number" && level >= 0
+      ? Math.round(level * 100)
+      : typeof cachedBatt === "number"
+        ? cachedBatt
+        : null
   const pw = small ? 38 : 52
   const ph = small ? 92 : 104
 
@@ -199,18 +211,18 @@ function View({ d, small }: { d: Data; small: boolean }) {
           {`Today's weather is ${verdict(d.code, d.temp)}`}
         </Text>
         <Spacer />
-        {batt != null && (
+        {true && (
           <HStack
             spacing={5}
             padding={{ top: 5, bottom: 5, leading: 10, trailing: 10 }}
             background="rgba(255,255,255,0.10)"
             clipShape={{ type: "rect", cornerRadius: 12 } as any}
           >
-            <Text font={12} foregroundStyle="#FFFFFF" monospacedDigit>{`${batt}%`}</Text>
+            <Text font={12} foregroundStyle="#FFFFFF" monospacedDigit>{batt == null ? "--%" : `${batt}%`}</Text>
             <Image
-              systemName={batt >= 90 ? "battery.100" : batt >= 60 ? "battery.75" : batt >= 35 ? "battery.50" : batt >= 15 ? "battery.25" : "battery.0"}
+              systemName={batt == null ? "battery.50" : batt >= 90 ? "battery.100" : batt >= 60 ? "battery.75" : batt >= 35 ? "battery.50" : batt >= 15 ? "battery.25" : "battery.0"}
               font={15}
-              foregroundStyle={batt <= 20 ? "#FF453A" : "#30D158"}
+              foregroundStyle={batt != null && batt <= 20 ? "#FF453A" : "#30D158"}
             />
           </HStack>
         )}
