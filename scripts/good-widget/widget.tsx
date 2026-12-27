@@ -145,6 +145,7 @@ async function autoScanBuds(): Promise<void> {
   if (!BCM) return
   await new Promise<void>((resolve) => {
     let done = false
+    let busy = false
     const finish = () => {
       if (done) return
       done = true
@@ -157,14 +158,17 @@ async function autoScanBuds(): Promise<void> {
         try {
           const ownId = Storage.get<string>("good-widget.buds-id.v1")
           const pid = p?.identifier ?? p?.id ?? p?.uuid
-          if (ownId && pid && String(pid) !== ownId) return
+          // 已绑定就只认绑定那副：读不到 id 的广播也跳过，绝不在小组件里改绑
+          if (ownId && (!pid || String(pid) !== ownId)) return
           const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
           if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) {
+          // 未绑定时小组件不主动连通用设备（绑定只在 App 内手动扫描时做）
+          if (!ownId || busy || done) return
+          busy = true
           const gp = await readGenericBattery(BCM, p)
-          if (gp == null) return
+          busy = false
+          if (gp == null || done) return
           Storage.set("good-widget.buds.v1", { left: gp, right: gp, case: null, at: Date.now() })
-          const gid = p?.identifier ?? p?.id ?? p?.uuid
-          if (gid) Storage.set("good-widget.buds-id.v1", String(gid))
           finish()
           return
         }

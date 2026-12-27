@@ -40,6 +40,7 @@ async function scanBuds(): Promise<string> {
   if (!BCM) return "此版本不支持蓝牙扫描"
   return await new Promise<string>((resolve) => {
     let done = false
+    let busy = false // 通用耳机连接只允许一个在飞，避免同时连一堆附近设备
     const finish = (msg: string) => {
       if (done) return
       done = true
@@ -51,8 +52,14 @@ async function scanBuds(): Promise<string> {
       try {
         const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
         if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) {
+          if (busy || done) return
+          // 广播带名字时只连像耳机的设备，避免把手表/键盘/别人的设备绑成自己的
+          const advName = String(adv?.localName ?? adv?.name ?? p?.name ?? "")
+          if (advName && !/airpods|buds|earbuds|headphone|sennheiser|momentum|森海|小米|redmi|华为|荣耀|oppo|oneplus|一加|vivo|sony|索尼|bose|jbl|漫步者|qcy|倍思|baseus|cx plus|pxc|accentum|freebuds|galaxy buds|pixel buds|linkbuds|wf-|wh-/i.test(advName)) return
+          busy = true
           const gp = await readGenericBattery(BCM, p)
-          if (gp == null) return
+          busy = false
+          if (gp == null || done) return
           Storage.set("good-widget.buds.v1", { left: gp, right: gp, case: null, at: Date.now() })
           const gid = p?.identifier ?? p?.id ?? p?.uuid
           if (gid) Storage.set("good-widget.buds-id.v1", String(gid))
