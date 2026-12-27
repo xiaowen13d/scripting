@@ -363,13 +363,13 @@ function View({ d, small }: { d: Data; small: boolean }) {
           </ZStack>
 
           <GlassCard w={54} h={82} dark={dark}>
-            <VStack alignment="leading" spacing={1} padding={{ leading: 8, trailing: 8, top: 9, bottom: 9 }} frame={{ width: 54, height: 82, alignment: "topLeading" }}>
-              <HStack spacing={3}><Text font={9} foregroundStyle="#FF9F0A">▲</Text><Text font={12} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.max == null ? "--°" : `${d.max}°C`}</Text></HStack>
+            <VStack alignment="leading" spacing={1} padding={{ leading: 6, trailing: 6, top: 9, bottom: 9 }} frame={{ width: 54, height: 82, alignment: "topLeading" }}>
+              <HStack spacing={3}><Text font={9} foregroundStyle="#FF9F0A">▲</Text><Text font={11} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.max == null ? "--°" : `${d.max}°C`}</Text></HStack>
               <Text font={9} foregroundStyle={ink2}>最高</Text>
               <Spacer />
               <RoundedRectangle fill={dark ? "rgba(16,22,19,0.15)" : "rgba(255,255,255,0.18)"} cornerRadius={1} frame={{ width: 38, height: 1 }} />
               <Spacer />
-              <HStack spacing={3}><Text font={9} foregroundStyle="#64D2FF">▼</Text><Text font={12} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.min == null ? "--°" : `${d.min}°C`}</Text></HStack>
+              <HStack spacing={3}><Text font={9} foregroundStyle="#64D2FF">▼</Text><Text font={11} fontWeight="semibold" foregroundStyle={ink} monospacedDigit lineLimit={1}>{d.min == null ? "--°" : `${d.min}°C`}</Text></HStack>
               <Text font={9} foregroundStyle={ink2}>最低</Text>
             </VStack>
           </GlassCard>
