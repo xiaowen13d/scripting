@@ -3,6 +3,7 @@
 // 数据：定位 + Open-Meteo（免 Key）；失败用缓存，再不行显示 --。
 // 只用小组件扩展安全视图：不用 UIGlass / gradient()，渐变走 ShapeStyle 对象。
 import {
+  Canvas,
   HStack,
   Image,
   RoundedRectangle,
@@ -131,6 +132,45 @@ function Pill({ fill, w, h, children }: any) {
   )
 }
 
+
+function Ring({ pct, color, label }: { pct: number | null; color: string; label: string }) {
+  const size = 42
+  const frac = pct == null ? 0 : Math.min(1, Math.max(0, pct / 100))
+  const c = pct != null && pct <= 20 ? "#FF453A" : color
+  return (
+    <VStack spacing={2} alignment="center">
+      <ZStack frame={{ width: size, height: size }}>
+        <Canvas
+          opaque={false}
+          frame={{ width: size, height: size }}
+          draw={(ctx: any, sz: any) => {
+            const cx = sz.width / 2
+            const cy = sz.height / 2
+            const r = Math.min(sz.width, sz.height) / 2 - 4
+            ctx.lineCap = "round"
+            ctx.beginPath()
+            ctx.lineWidth = 5
+            ctx.strokeStyle = "rgba(255,255,255,0.22)"
+            ctx.arc(cx, cy, r, 0, Math.PI * 2)
+            ctx.stroke()
+            if (frac > 0) {
+              ctx.beginPath()
+              ctx.lineWidth = 5
+              ctx.strokeStyle = c
+              ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac)
+              ctx.stroke()
+            }
+          }}
+        />
+        <Text font={12} fontWeight="bold" foregroundStyle="#FFFFFF" monospacedDigit>
+          {pct == null ? "--%" : `${pct}%`}
+        </Text>
+      </ZStack>
+      <Text font={9} foregroundStyle="rgba(255,255,255,0.75)" lineLimit={1}>{label}</Text>
+    </VStack>
+  )
+}
+
 function View({ d, small }: { d: Data; small: boolean }) {
   const now = new Date()
   const hh = String(now.getHours()).padStart(2, "0")
@@ -150,11 +190,16 @@ function View({ d, small }: { d: Data; small: boolean }) {
         ? cachedBatt
         : null
   const buds = Storage.get<any>(BUDS_KEY)
+  const budsPct = buds
+    ? Math.min(...[buds.left, buds.right].filter((v: any) => typeof v === "number"), 101) <= 100
+      ? Math.min(...[buds.left, buds.right].filter((v: any) => typeof v === "number"))
+      : null
+    : null
   const budsText = buds
     ? `耳机 ${buds.left ?? "--"}/${buds.right ?? "--"}%${buds.case != null ? ` 盒${buds.case}%` : ""}`
     : "耳机 --%"
   const pw = small ? 38 : 52
-  const ph = small ? 92 : 104
+  const ph = small ? 92 : 96
 
   return (
     <VStack
@@ -203,17 +248,13 @@ function View({ d, small }: { d: Data; small: boolean }) {
 
         {!small && (
           <VStack alignment="leading" spacing={3}>
-            <Text font={30} fontWeight="semibold" foregroundStyle="#FFFFFF">{WEEK[now.getDay()]}</Text>
+            <Text font={26} fontWeight="semibold" foregroundStyle="#FFFFFF">{WEEK[now.getDay()]}</Text>
             <Text font={13} foregroundStyle="rgba(255,255,255,0.60)" monospacedDigit>
               {`${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}
             </Text>
-            <HStack spacing={5}>
-              <Image systemName={batt == null ? "battery.50" : batt >= 90 ? "battery.100" : batt >= 60 ? "battery.75" : batt >= 35 ? "battery.50" : batt >= 15 ? "battery.25" : "battery.0"} font={14} foregroundStyle={batt != null && batt <= 20 ? "#FF453A" : "#30D158"} />
-              <Text font={12} foregroundStyle="#FFFFFF" monospacedDigit>{batt == null ? "手机 --%" : `手机 ${batt}%`}</Text>
-            </HStack>
-            <HStack spacing={5}>
-              <Image systemName="airpods" font={13} foregroundStyle="#FFFFFF" />
-              <Text font={12} foregroundStyle="#FFFFFF" monospacedDigit lineLimit={1}>{budsText}</Text>
+            <HStack spacing={10} alignment="top">
+              <Ring pct={batt} color="#30D158" label="📱 手机" />
+              <Ring pct={budsPct} color="#64D2FF" label={buds ? `🎧 ${buds.left ?? "--"}/${buds.right ?? "--"}${buds.case != null ? ` 盒${buds.case}` : ""}` : "🎧 耳机"} />
             </HStack>
           </VStack>
         )}
