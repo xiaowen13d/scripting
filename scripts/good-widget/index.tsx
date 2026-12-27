@@ -28,7 +28,7 @@ async function scanBuds(): Promise<string> {
       resolve(msg)
     }
     setTimeout(() => finish("没扫到耳机（开盖或戴上再试）"), 8000)
-    BCM.startScan((_p: any, adv: any) => {
+    BCM.startScan((p: any, adv: any) => {
       try {
         const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
         if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) return
@@ -38,6 +38,8 @@ async function scanBuds(): Promise<string> {
         const casePct = nib(bytes[9] >> 4)
         if (left == null && right == null && casePct == null) return
         Storage.set("good-widget.buds.v1", { left, right, case: casePct, at: Date.now() })
+        const ownId = p?.identifier ?? p?.id ?? p?.uuid
+        if (ownId) Storage.set("good-widget.buds-id.v1", String(ownId))
         Widget.reloadAll()
         finish(`耳机 左${left ?? "--"}% 右${right ?? "--"}% 盒${casePct ?? "--"}%`)
       } catch {}

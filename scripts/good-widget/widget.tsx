@@ -134,8 +134,11 @@ async function autoScanBuds(): Promise<void> {
     }
     setTimeout(finish, 3000)
     try {
-      BCM.startScan((_p: any, adv: any) => {
+      BCM.startScan((p: any, adv: any) => {
         try {
+          const ownId = Storage.get<string>("good-widget.buds-id.v1")
+          const pid = p?.identifier ?? p?.id ?? p?.uuid
+          if (ownId && pid && String(pid) !== ownId) return
           const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
           if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) return
           const nib = (v: number) => (v >= 0 && v <= 10 ? v * 10 : null)
