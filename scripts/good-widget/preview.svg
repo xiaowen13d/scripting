@@ -1,1 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="364" height="170" viewBox="0 0 364 170"><rect width="364" height="170" rx="26" fill="#071d1a"/><text x="18" y="42" font-family="-apple-system,sans-serif" font-size="24" font-weight="700" fill="#fff">Good 夜晚</text><text x="18" y="72" font-family="-apple-system,sans-serif" font-size="16" fill="#dce6e1">13°C · 11:16 · 78%</text><rect x="18" y="92" width="50" height="56" rx="14" fill="#2ee6a8"/><rect x="80" y="92" width="50" height="56" rx="14" fill="#2ee6a8" opacity=".7"/><rect x="142" y="92" width="50" height="56" rx="14" fill="#2ee6a8" opacity=".45"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="364" height="170" viewBox="0 0 364 170">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14524a"/><stop offset="1" stop-color="#071d1a"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10283f"/><stop offset="1" stop-color="#2a4a63"/></linearGradient></defs>
+<rect width="364" height="170" rx="26" fill="url(#bg)"/>
+<text x="14" y="32" font-family="-apple-system,sans-serif" font-size="20" font-weight="700" fill="#fff">Good <tspan fill="#ffffff88">夜晚</tspan></text>
+<text x="350" y="32" text-anchor="end" font-family="-apple-system,sans-serif" font-size="13" fill="#fff">周三 <tspan fill="#ffffff88">五月 01</tspan></text>
+<rect x="14" y="42" width="68" height="82" rx="17" fill="url(#sky)"/>
+<text x="74" y="66" text-anchor="end" font-size="20">🌙</text>
+<text x="23" y="108" font-family="-apple-system,sans-serif" font-size="20" font-weight="600" fill="#fff">13°C</text>
+<text x="23" y="120" font-family="-apple-system,sans-serif" font-size="9" fill="#ffffffaa">多云 · 夜间</text>
+<rect x="89" y="42" width="54" height="82" rx="17" fill="#ffffff14" stroke="#ffffff1c"/>
+<text x="97" y="60" font-family="-apple-system,sans-serif" font-size="12" font-weight="600" fill="#fff"><tspan fill="#ff9f0a" font-size="9">▲</tspan> 23°C</text>
+<text x="97" y="73" font-family="-apple-system,sans-serif" font-size="9" fill="#ffffff88">最高</text>
+<line x1="97" y1="83" x2="135" y2="83" stroke="#ffffff33"/>
+<text x="97" y="104" font-family="-apple-system,sans-serif" font-size="12" font-weight="600" fill="#fff"><tspan fill="#64d2ff" font-size="9">▼</tspan> 8°C</text>
+<text x="97" y="117" font-family="-apple-system,sans-serif" font-size="9" fill="#ffffff88">最低</text>
+<rect x="150" y="42" width="72" height="82" rx="17" fill="#ffffff14" stroke="#ffffff1c"/>
+<text x="186" y="88" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="24" font-weight="600" fill="#fff">11:16</text>
+<text x="186" y="106" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="10" fill="#ffffff88">周三 · 5月1日</text>
+<g font-family="-apple-system,sans-serif" font-size="11" font-weight="600" fill="#fff" text-anchor="middle">
+<rect x="230" y="42" width="24" height="50" rx="12" fill="#ffffff14" stroke="#ffffff26"/><rect x="232" y="58" width="20" height="32" rx="3" fill="#2ee6a8"/>
+<text x="242" y="108">78%</text>
+<rect x="262" y="42" width="24" height="50" rx="12" fill="#ffffff14" stroke="#ffffff26"/><rect x="264" y="68" width="20" height="22" rx="3" fill="#2e9bff"/>
+<text x="274" y="108">52%</text>
+<rect x="294" y="42" width="24" height="50" rx="12" fill="#ffffff14" stroke="#ffffff26"/><rect x="296" y="54" width="20" height="36" rx="3" fill="#c9d4d8"/>
+<text x="306" y="108">86%</text></g>
+<rect x="14" y="132" width="336" height="26" rx="13" fill="#ffffff12" stroke="#ffffff1c"/>
+<text x="26" y="149" font-family="-apple-system,sans-serif" font-size="12" fill="#fff">☁️ | Today's weather is 一般</text>
+<text x="338" y="149" text-anchor="end" font-family="-apple-system,sans-serif" font-size="13" fill="#ffffff88">›</text>
+</svg>
