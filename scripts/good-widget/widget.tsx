@@ -321,7 +321,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
             </Text>
             <HStack spacing={7} alignment="top">
               <Ring pct={batt} color="#30D158" icon="phone" label="手机" />
-              <Ring pct={budsPct} color="#64D2FF" icon="buds" label={buds ? `${buds.left ?? "--"}/${buds.right ?? "--"}` : "耳机"} />
+              <Ring pct={budsPct} color="#64D2FF" icon="buds" label="耳机" />
               <Ring pct={watchPct} color="#FF9F0A" icon="watch" label="手表" />
             </HStack>
           </VStack>
