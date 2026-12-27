@@ -133,6 +133,53 @@ function Pill({ fill, w, h, children }: any) {
 }
 
 
+
+function DrawnIcon({ kind }: { kind: string }) {
+  const w = kind === "watch" ? 13 : 11
+  const h = 16
+  return (
+    <Canvas
+      opaque={false}
+      frame={{ width: w, height: h }}
+      draw={(ctx: any, sz: any) => {
+        ctx.strokeStyle = "rgba(255,255,255,0.9)"
+        ctx.fillStyle = "rgba(255,255,255,0.9)"
+        ctx.lineWidth = 1.3
+        ctx.lineCap = "round"
+        const rr = (x: number, y: number, rw: number, rh: number, r: number) => {
+          ctx.beginPath()
+          ctx.moveTo(x + r, y)
+          ctx.lineTo(x + rw - r, y); ctx.arc(x + rw - r, y + r, r, -Math.PI / 2, 0)
+          ctx.lineTo(x + rw, y + rh - r); ctx.arc(x + rw - r, y + rh - r, r, 0, Math.PI / 2)
+          ctx.lineTo(x + r, y + rh); ctx.arc(x + r, y + rh - r, r, Math.PI / 2, Math.PI)
+          ctx.lineTo(x, y + r); ctx.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5)
+          ctx.closePath()
+        }
+        if (kind === "phone") {
+          rr(1, 0.7, sz.width - 2, sz.height - 1.4, 3)
+          ctx.stroke()
+          ctx.beginPath()
+          ctx.moveTo(sz.width / 2 - 2, sz.height - 3)
+          ctx.lineTo(sz.width / 2 + 2, sz.height - 3)
+          ctx.stroke()
+        } else {
+          // watch: straps + case + crown
+          ctx.beginPath()
+          ctx.moveTo(4, 0); ctx.lineTo(9, 0); ctx.lineTo(9.6, 4); ctx.lineTo(3.4, 4); ctx.closePath(); ctx.fill()
+          ctx.beginPath()
+          ctx.moveTo(3.4, 12); ctx.lineTo(9.6, 12); ctx.lineTo(9, 16); ctx.lineTo(4, 16); ctx.closePath(); ctx.fill()
+          rr(1.2, 3.4, 9.4, 9.2, 3.2)
+          ctx.stroke()
+          ctx.beginPath()
+          ctx.moveTo(11.4, 6.4); ctx.lineTo(11.4, 9.2)
+          ctx.lineWidth = 1.8
+          ctx.stroke()
+        }
+      }}
+    />
+  )
+}
+
 function Ring({ pct, color, label, icon }: { pct: number | null; color: string; label: string; icon: string }) {
   const size = 38
   const frac = pct == null ? 0 : Math.min(1, Math.max(0, pct / 100))
@@ -167,7 +214,11 @@ function Ring({ pct, color, label, icon }: { pct: number | null; color: string; 
         </Text>
       </ZStack>
       <HStack spacing={3} alignment="center">
-        <Image systemName={icon} font={10} foregroundStyle="rgba(255,255,255,0.85)" />
+        {icon === "phone" || icon === "watch" ? (
+          <DrawnIcon kind={icon} />
+        ) : (
+          <Image systemName={icon} font={10} foregroundStyle="rgba(255,255,255,0.85)" />
+        )}
         <Text font={9} foregroundStyle="rgba(255,255,255,0.75)" lineLimit={1}>{label}</Text>
       </HStack>
     </VStack>
@@ -257,9 +308,9 @@ function View({ d, small }: { d: Data; small: boolean }) {
               {`${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}
             </Text>
             <HStack spacing={7} alignment="top">
-              <Ring pct={batt} color="#30D158" icon="iphone" label="手机" />
+              <Ring pct={batt} color="#30D158" icon="phone" label="手机" />
               <Ring pct={budsPct} color="#64D2FF" icon="airpods" label={buds ? `${buds.left ?? "--"}/${buds.right ?? "--"}` : "耳机"} />
-              <Ring pct={watchPct} color="#FF9F0A" icon="applewatch" label="手表" />
+              <Ring pct={watchPct} color="#FF9F0A" icon="watch" label="手表" />
             </HStack>
           </VStack>
         )}
