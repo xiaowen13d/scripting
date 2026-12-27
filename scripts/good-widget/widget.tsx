@@ -133,7 +133,7 @@ function Pill({ fill, w, h, children }: any) {
 }
 
 
-function Ring({ pct, color, label }: { pct: number | null; color: string; label: string }) {
+function Ring({ pct, color, label, icon }: { pct: number | null; color: string; label: string; icon: string }) {
   const size = 42
   const frac = pct == null ? 0 : Math.min(1, Math.max(0, pct / 100))
   const c = pct != null && pct <= 20 ? "#FF453A" : color
@@ -166,7 +166,10 @@ function Ring({ pct, color, label }: { pct: number | null; color: string; label:
           {pct == null ? "--%" : `${pct}%`}
         </Text>
       </ZStack>
-      <Text font={9} foregroundStyle="rgba(255,255,255,0.75)" lineLimit={1}>{label}</Text>
+      <HStack spacing={3} alignment="center">
+        <Image systemName={icon} font={10} foregroundStyle="rgba(255,255,255,0.85)" />
+        <Text font={9} foregroundStyle="rgba(255,255,255,0.75)" lineLimit={1}>{label}</Text>
+      </HStack>
     </VStack>
   )
 }
@@ -253,8 +256,8 @@ function View({ d, small }: { d: Data; small: boolean }) {
               {`${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}
             </Text>
             <HStack spacing={10} alignment="top">
-              <Ring pct={batt} color="#30D158" label="📱 手机" />
-              <Ring pct={budsPct} color="#64D2FF" label={buds ? `🎧 ${buds.left ?? "--"}/${buds.right ?? "--"}${buds.case != null ? ` 盒${buds.case}` : ""}` : "🎧 耳机"} />
+              <Ring pct={batt} color="#30D158" icon="iphone" label="手机" />
+              <Ring pct={budsPct} color="#64D2FF" icon="airpods" label={buds ? `${buds.left ?? "--"}/${buds.right ?? "--"}${buds.case != null ? ` 盒${buds.case}` : ""}` : "耳机"} />
             </HStack>
           </VStack>
         )}
