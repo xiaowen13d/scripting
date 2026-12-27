@@ -1,0 +1,239 @@
+// GoodWidget — 按参考图复刻：Good 问候 + 三根竖条（天气 / 最高最低 / 时间）
+// + 星期日期 + 一句话天气 + 电量胶囊。中号为主，小号压缩版。
+// 数据：定位 + Open-Meteo（免 Key）；失败用缓存，再不行显示 --。
+// 只用小组件扩展安全视图：不用 UIGlass / gradient()，渐变走 ShapeStyle 对象。
+import {
+  Device,
+  HStack,
+  Image,
+  RoundedRectangle,
+  Spacer,
+  Text,
+  VStack,
+  Widget,
+  ZStack,
+  fetch,
+} from "scripting"
+
+type Data = {
+  temp: number | null
+  max: number | null
+  min: number | null
+  code: number
+  isDay: boolean
+  updatedAt: number
+}
+
+const CACHE_KEY = "good-widget.weather.v1"
+const LOC_KEY = "good-widget.location.v1"
+
+const BG = {
+  gradient: [
+    { color: "#1D6B5A", location: 0 },
+    { color: "#0E5A6E", location: 0.55 },
+    { color: "#0A4A63", location: 1 },
+  ],
+  startPoint: { x: 0, y: 0 },
+  endPoint: { x: 1, y: 1 },
+}
+const BLUE = {
+  gradient: [
+    { color: "#1E7BFF", location: 0 },
+    { color: "#22C3F2", location: 1 },
+  ],
+  startPoint: { x: 0.5, y: 0 },
+  endPoint: { x: 0.5, y: 1 },
+}
+const WARM = {
+  gradient: [
+    { color: "#FF4B3E", location: 0 },
+    { color: "#FF9A2E", location: 0.55 },
+    { color: "#FFD21F", location: 1 },
+  ],
+  startPoint: { x: 0.5, y: 0 },
+  endPoint: { x: 0.5, y: 1 },
+}
+
+function iconFor(code: number, isDay: boolean): string {
+  if (code === 0) return isDay ? "sun.max.fill" : "moon.fill"
+  if (code <= 2) return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+  if (code === 3) return "cloud.fill"
+  if (code === 45 || code === 48) return "cloud.fog.fill"
+  if (code >= 71 && code <= 77) return "cloud.snow.fill"
+  if (code >= 95) return "cloud.bolt.rain.fill"
+  return "cloud.rain.fill"
+}
+
+function verdict(code: number, temp: number | null): string {
+  if (code >= 95) return "有雷雨"
+  if (code >= 51 && code <= 82) return "有雨"
+  if (code >= 71 && code <= 77) return "有雪"
+  if (temp != null && temp >= 33) return "很热"
+  if (temp != null && temp <= 5) return "很冷"
+  if (code === 0) return "很好"
+  if (code <= 2) return "不错"
+  return "一般"
+}
+
+function greeting(h: number): string {
+  if (h >= 5 && h < 11) return "早晨"
+  if (h >= 11 && h < 13) return "中午"
+  if (h >= 13 && h < 18) return "下午"
+  if (h >= 18 && h < 23) return "夜晚"
+  return "深夜"
+}
+
+async function loadData(): Promise<Data> {
+  const cached = Storage.get<Data>(CACHE_KEY)
+  try {
+    let point: any = null
+    try {
+      point = await Location.requestCurrent()
+    } catch {}
+    if (!point || typeof point.latitude !== "number") {
+      point = Storage.get<any>(LOC_KEY)
+    } else {
+      Storage.set(LOC_KEY, { latitude: point.latitude, longitude: point.longitude })
+    }
+    if (!point) throw new Error("no location")
+    const url =
+      `https://api.open-meteo.com/v1/forecast?latitude=${point.latitude}&longitude=${point.longitude}` +
+      `&current=temperature_2m,weather_code,is_day` +
+      `&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=1`
+    const resp = await fetch(url, { timeout: 8 })
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+    const j = await resp.json()
+    const data: Data = {
+      temp: Math.round(j.current.temperature_2m),
+      max: Math.round(j.daily.temperature_2m_max[0]),
+      min: Math.round(j.daily.temperature_2m_min[0]),
+      code: j.current.weather_code ?? 3,
+      isDay: j.current.is_day === 1,
+      updatedAt: Date.now(),
+    }
+    Storage.set(CACHE_KEY, data)
+    return data
+  } catch {
+    return cached ?? { temp: null, max: null, min: null, code: 3, isDay: false, updatedAt: 0 }
+  }
+}
+
+const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+const MONTH = ["一月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"]
+
+function Pill({ fill, w, h, children }: any) {
+  return (
+    <ZStack frame={{ width: w, height: h }}>
+      <RoundedRectangle fill={fill} cornerRadius={16} frame={{ width: w, height: h }} />
+      {children}
+    </ZStack>
+  )
+}
+
+function View({ d, small }: { d: Data; small: boolean }) {
+  const now = new Date()
+  const hh = String(now.getHours()).padStart(2, "0")
+  const mm = String(now.getMinutes()).padStart(2, "0")
+  const level = (Device as any).batteryLevel
+  const batt = typeof level === "number" && level >= 0 ? Math.round(level * 100) : null
+  const pw = small ? 38 : 52
+  const ph = small ? 92 : 104
+
+  return (
+    <VStack
+      alignment="leading"
+      spacing={small ? 6 : 8}
+      padding={{ top: 12, leading: 16, trailing: 16, bottom: 12 }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
+      widgetBackground={BG as any}
+    >
+      <HStack spacing={4}>
+        <Text font={small ? 17 : 20} fontWeight="bold" foregroundStyle="#FFFFFF">Good</Text>
+        <Text font={small ? 17 : 20} fontWeight="bold" foregroundStyle="rgba(255,255,255,0.55)">{greeting(now.getHours())}</Text>
+      </HStack>
+
+      <HStack spacing={small ? 7 : 10} alignment="center">
+        <Pill fill={BLUE} w={pw} h={ph}>
+          <VStack spacing={small ? 14 : 20} frame={{ width: pw, height: ph, alignment: "center" }}>
+            <Image systemName={iconFor(d.code, d.isDay)} font={small ? 20 : 24} foregroundStyle="#FFFFFF" />
+            <Text font={small ? 14 : 16} fontWeight="semibold" foregroundStyle="#FFFFFF" monospacedDigit>
+              {d.temp == null ? "--°C" : `${d.temp}°C`}
+            </Text>
+          </VStack>
+        </Pill>
+
+        <Pill fill={WARM} w={pw} h={ph}>
+          <VStack spacing={2} frame={{ width: pw, height: ph, alignment: "center" }}>
+            <Text font={small ? 14 : 16} fontWeight="semibold" foregroundStyle="#FFFFFF" monospacedDigit>
+              {d.max == null ? "--°C" : `${d.max}°C`}
+            </Text>
+            <Text font={7} fontWeight="semibold" foregroundStyle="rgba(255,255,255,0.85)">TEMP MAX</Text>
+            <RoundedRectangle fill="rgba(0,0,0,0.25)" cornerRadius={1} frame={{ width: pw - 18, height: 1 }} />
+            <Text font={small ? 14 : 16} fontWeight="semibold" foregroundStyle="#FFFFFF" monospacedDigit>
+              {d.min == null ? "--°C" : `${d.min}°C`}
+            </Text>
+            <Text font={7} fontWeight="semibold" foregroundStyle="rgba(255,255,255,0.85)">TEMP MIN</Text>
+          </VStack>
+        </Pill>
+
+        <Pill fill="#22252A" w={pw} h={ph}>
+          <VStack spacing={1} frame={{ width: pw, height: ph, alignment: "center" }}>
+            <Text font={small ? 19 : 23} fontWeight="semibold" foregroundStyle="#FFFFFF" monospacedDigit>{hh}</Text>
+            <Text font={small ? 19 : 23} fontWeight="semibold" foregroundStyle="#FFFFFF" monospacedDigit>{mm}</Text>
+            <Text font={8} fontWeight="semibold" foregroundStyle="rgba(255,255,255,0.75)">TIME</Text>
+          </VStack>
+        </Pill>
+
+        {!small && (
+          <VStack alignment="leading" spacing={2}>
+            <Text font={34} fontWeight="semibold" foregroundStyle="#FFFFFF">{WEEK[now.getDay()]}</Text>
+            <Text font={14} foregroundStyle="rgba(255,255,255,0.60)" monospacedDigit>
+              {`${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}
+            </Text>
+          </VStack>
+        )}
+      </HStack>
+
+      <HStack alignment="center">
+        <Text font={small ? 11 : 13} foregroundStyle="#FFFFFF" lineLimit={1}>
+          {`Today's weather is ${verdict(d.code, d.temp)}`}
+        </Text>
+        <Spacer />
+        {batt != null && (
+          <HStack
+            spacing={5}
+            padding={{ top: 5, bottom: 5, leading: 10, trailing: 10 }}
+            background="rgba(255,255,255,0.10)"
+            clipShape={{ type: "rect", cornerRadius: 12 } as any}
+          >
+            <Text font={12} foregroundStyle="#FFFFFF" monospacedDigit>{`${batt}%`}</Text>
+            <Image
+              systemName={batt >= 90 ? "battery.100" : batt >= 60 ? "battery.75" : batt >= 35 ? "battery.50" : batt >= 15 ? "battery.25" : "battery.0"}
+              font={15}
+              foregroundStyle={batt <= 20 ? "#FF453A" : "#30D158"}
+            />
+          </HStack>
+        )}
+      </HStack>
+    </VStack>
+  )
+}
+
+async function run() {
+  const d = await loadData()
+  Widget.present(<View d={d} small={Widget.family === "systemSmall"} />, {
+    policy: "after",
+    date: new Date(Date.now() + 15 * 60 * 1000),
+  })
+}
+
+run().catch((e) => {
+  Widget.present(
+    <VStack padding={16} alignment="leading" spacing={6} widgetBackground={BG as any}>
+      <Text font={16} fontWeight="semibold" foregroundStyle="#FFFFFF">Good 小组件</Text>
+      <Text font={12} foregroundStyle="rgba(255,255,255,0.8)" lineLimit={3}>
+        {`加载失败：${String(e?.message ?? e)}`}
+      </Text>
+    </VStack>
+  )
+})
