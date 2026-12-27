@@ -134,7 +134,7 @@ function Pill({ fill, w, h, children }: any) {
 
 
 function Ring({ pct, color, label, icon }: { pct: number | null; color: string; label: string; icon: string }) {
-  const size = 42
+  const size = 38
   const frac = pct == null ? 0 : Math.min(1, Math.max(0, pct / 100))
   const c = pct != null && pct <= 20 ? "#FF453A" : color
   return (
@@ -198,6 +198,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
       ? Math.min(...[buds.left, buds.right].filter((v: any) => typeof v === "number"))
       : null
     : null
+  const watchPct = Storage.get<number>("good-widget.watch.v1") ?? null
   const budsText = buds
     ? `耳机 ${buds.left ?? "--"}/${buds.right ?? "--"}%${buds.case != null ? ` 盒${buds.case}%` : ""}`
     : "耳机 --%"
@@ -255,9 +256,10 @@ function View({ d, small }: { d: Data; small: boolean }) {
             <Text font={13} foregroundStyle="rgba(255,255,255,0.60)" monospacedDigit>
               {`${MONTH[now.getMonth()]} ${String(now.getDate()).padStart(2, "0")}`}
             </Text>
-            <HStack spacing={10} alignment="top">
+            <HStack spacing={7} alignment="top">
               <Ring pct={batt} color="#30D158" icon="iphone" label="手机" />
-              <Ring pct={budsPct} color="#64D2FF" icon="airpods" label={buds ? `${buds.left ?? "--"}/${buds.right ?? "--"}${buds.case != null ? ` 盒${buds.case}` : ""}` : "耳机"} />
+              <Ring pct={budsPct} color="#64D2FF" icon="airpods" label={buds ? `${buds.left ?? "--"}/${buds.right ?? "--"}` : "耳机"} />
+              <Ring pct={watchPct} color="#FF9F0A" icon="applewatch" label="手表" />
             </HStack>
           </VStack>
         )}
