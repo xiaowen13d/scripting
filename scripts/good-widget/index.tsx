@@ -20,7 +20,7 @@ function cacheBattery(): string {
 // 通用蓝牙耳机：标准 Battery Service (0x180F / 0x2A19)
 // 覆盖小米/Redmi、华为/荣耀、OPPO/一加、vivo、索尼、Bose、JBL、漫步者、QCY、倍思等
 // 支持标准电量服务的型号；私有协议（部分华为/小米双耳分开显示）只能读到整机电量。
-async function readGenericBattery(BCM: any, p: any): Promise<number | null> {
+async function readGenericBatteryInner(BCM: any, p: any): Promise<number | null> {
   try {
     const conn = BCM.connect ? await BCM.connect(p) : p?.connect ? await p.connect() : null
     const target = conn ?? p
@@ -35,31 +35,57 @@ async function readGenericBattery(BCM: any, p: any): Promise<number | null> {
   } catch { return null }
 }
 
+// 连接/发现服务/读电量任一步挂住都不能拖死整轮扫描：4 秒超时就断开、换下一台
+async function readGenericBattery(BCM: any, p: any): Promise<number | null> {
+  let timer: any = null
+  try {
+    return await Promise.race([
+      readGenericBatteryInner(BCM, p),
+      new Promise<null>((r) => { timer = setTimeout(() => { try { BCM.disconnect?.(p) } catch {}; r(null) }, 4000) }),
+    ])
+  } catch { return null } finally { if (timer) clearTimeout(timer) }
+}
+
 async function scanBuds(): Promise<string> {
   const BCM = (globalThis as any).BluetoothCentralManager
   if (!BCM) return "此版本不支持蓝牙扫描"
   return await new Promise<string>((resolve) => {
     let done = false
-    let busy = false // 通用耳机连接只允许一个在飞，避免同时连一堆附近设备
+    let busy = false
+    const seen = new Set<string>()      // 扫到的带名设备（诊断用，连接中也要记）
+    const tried = new Set<string>()     // 已试过连不上的，不重复试同一台
+    const failed: string[] = []         // 像耳机但连/读失败的
+    const namelessIds = new Set<string>() // 无名设备（按 id 去重）：不连，只报数
+    let nameless = 0
     const finish = (msg: string) => {
       if (done) return
       done = true
       BCM.stopScan().catch(() => {})
       resolve(msg)
     }
-    setTimeout(() => finish("没扫到耳机（开盖或戴上再试）"), 8000)
+    setTimeout(() => {
+      if (failed.length) finish(`看到像耳机的设备但连不上/读不到电量：${failed.slice(0, 4).join("、")}。戴上耳机、确认它在放歌再扫一次，截图发我`)
+      else if (seen.size) finish(`没看到像耳机的设备。扫到：${[...seen].slice(0, 8).join("、")}${nameless ? `，另有无名设备 ${nameless} 个（没连）` : ""}。截图发我`)
+      else finish(nameless ? `只扫到 ${nameless} 个无名设备，没连任何一台（只连听歌的耳机）。戴上耳机放首歌再扫，截图发我` : "没扫到任何蓝牙设备（确认蓝牙开、耳机戴上、Scripting 蓝牙权限开）")
+    }, 15000)
     BCM.startScan(async (p: any, adv: any) => {
       try {
+        if (done) return
         const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
         if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) {
-          if (busy || done) return
-          // 广播带名字时只连像耳机的设备，避免把手表/键盘/别人的设备绑成自己的
           const advName = String(adv?.localName ?? adv?.name ?? p?.name ?? "")
-          if (advName && !/airpods|buds|earbuds|headphone|sennheiser|momentum|森海|小米|redmi|华为|荣耀|oppo|oneplus|一加|vivo|sony|索尼|bose|jbl|漫步者|qcy|倍思|baseus|cx plus|pxc|accentum|freebuds|galaxy buds|pixel buds|linkbuds|wf-|wh-/i.test(advName)) return
+          if (advName) seen.add(advName); else { const nid = String(p?.identifier ?? p?.id ?? p?.uuid ?? ""); if (nid && !namelessIds.has(nid)) { namelessIds.add(nid); nameless++ } else if (!nid) nameless = Math.max(nameless, 1) }
+          if (busy) return
+          // 只连带名且像耳机的设备：无名广播、手表、键盘、别人的设备都不连
+          if (!advName || !/airpods|buds|earbuds|headphone|sennheiser|momentum|森海|小米|redmi|华为|荣耀|oppo|oneplus|一加|vivo|sony|索尼|bose|jbl|漫步者|qcy|倍思|baseus|cx plus|pxc|accentum|freebuds|galaxy buds|pixel buds|linkbuds|wf-|wh-/i.test(advName)) return
+          const key = String(p?.identifier ?? p?.id ?? p?.uuid ?? advName)
+          if (tried.has(key)) return
+          tried.add(key)
           busy = true
           const gp = await readGenericBattery(BCM, p)
           busy = false
-          if (gp == null || done) return
+          if (done) return
+          if (gp == null) { if (!failed.includes(advName)) failed.push(advName); return }
           Storage.set("good-widget.buds.v1", { left: gp, right: gp, case: null, at: Date.now() })
           const gid = p?.identifier ?? p?.id ?? p?.uuid
           if (gid) Storage.set("good-widget.buds-id.v1", String(gid))

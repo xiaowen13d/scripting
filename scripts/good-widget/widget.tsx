@@ -125,7 +125,7 @@ async function loadData(): Promise<Data> {
 // 通用蓝牙耳机：标准 Battery Service (0x180F / 0x2A19)
 // 覆盖小米/Redmi、华为/荣耀、OPPO/一加、vivo、索尼、Bose、JBL、漫步者、QCY、倍思等
 // 支持标准电量服务的型号；私有协议（部分华为/小米双耳分开显示）只能读到整机电量。
-async function readGenericBattery(BCM: any, p: any): Promise<number | null> {
+async function readGenericBatteryInner(BCM: any, p: any): Promise<number | null> {
   try {
     const conn = BCM.connect ? await BCM.connect(p) : p?.connect ? await p.connect() : null
     const target = conn ?? p
@@ -138,6 +138,17 @@ async function readGenericBattery(BCM: any, p: any): Promise<number | null> {
     try { BCM.disconnect?.(p) } catch {}
     return bytes.length && bytes[0] >= 0 && bytes[0] <= 100 ? bytes[0] : null
   } catch { return null }
+}
+
+// 连接/发现服务/读电量任一步挂住都不能拖死整轮扫描：4 秒超时就断开、换下一台
+async function readGenericBattery(BCM: any, p: any): Promise<number | null> {
+  let timer: any = null
+  try {
+    return await Promise.race([
+      readGenericBatteryInner(BCM, p),
+      new Promise<null>((r) => { timer = setTimeout(() => { try { BCM.disconnect?.(p) } catch {}; r(null) }, 4000) }),
+    ])
+  } catch { return null } finally { if (timer) clearTimeout(timer) }
 }
 
 async function autoScanBuds(): Promise<void> {
