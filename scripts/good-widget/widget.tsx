@@ -61,14 +61,14 @@ function iconFor(code: number, isDay: boolean): string {
   if (code <= 2) return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
   if (code === 3) return "cloud.fill"
   if (code === 45 || code === 48) return "cloud.fog.fill"
-  if (code >= 71 && code <= 77) return "cloud.snow.fill"
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "cloud.snow.fill"
   if (code >= 95) return "cloud.bolt.rain.fill"
   return "cloud.rain.fill"
 }
 
 function verdict(code: number, temp: number | null): string {
   if (code >= 95) return "有雷雨"
-  if (code >= 71 && code <= 77) return "有雪"
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "有雪"
   if ([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return "有雨"
   if (temp != null && temp >= 33) return "很热"
   if (temp != null && temp <= 5) return "很冷"
@@ -163,7 +163,14 @@ async function autoScanBuds(): Promise<void> {
       try { BCM.stopScan().catch(() => {}) } catch {}
       resolve()
     }
-    setTimeout(finish, 3000)
+    // 读电量本身有 4 秒超时，3 秒窗口到点时若正在读，延长一轮等结果，
+    // 否则绑定的通用耳机（如森海）连上了、电量也被 done 丢掉。
+    let extended = false
+    const tick = () => {
+      if (busy && !extended) { extended = true; setTimeout(tick, 4500); return }
+      finish()
+    }
+    setTimeout(tick, 3000)
     try {
       BCM.startScan(async (p: any, adv: any) => {
         try {
@@ -183,6 +190,7 @@ async function autoScanBuds(): Promise<void> {
           finish()
           return
         }
+          if (!ownId) return
           const nib = (v: number) => (v >= 0 && v <= 10 ? v * 10 : null)
           const right = nib(bytes[8] >> 4)
           const left = nib(bytes[8] & 0x0f)
@@ -390,7 +398,8 @@ function View({ d, small }: { d: Data; small: boolean }) {
       : typeof cachedBatt === "number"
         ? cachedBatt
         : null
-  const buds = Storage.get<any>(BUDS_KEY)
+  const budsRaw = Storage.get<any>(BUDS_KEY)
+  const buds = budsRaw && typeof budsRaw.at === "number" && Date.now() - budsRaw.at < 12 * 3600 * 1000 ? budsRaw : null
   const budsPct = buds
     ? Math.min(...[buds.left, buds.right].filter((v: any) => typeof v === "number"), 101) <= 100
       ? Math.min(...[buds.left, buds.right].filter((v: any) => typeof v === "number"))
@@ -409,7 +418,7 @@ function View({ d, small }: { d: Data; small: boolean }) {
   const bg = dark
     ? { gradient: [{ color: "#7FC4F5", location: 0 }, { color: "#BFE6FB", location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }
     : { gradient: [{ color: "#0B2E2A", location: 0 }, { color: "#0E4A44", location: 0.55 }, { color: "#08211F", location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }
-  const cond = d.code === 0 ? "晴" : d.code <= 2 ? "多云" : d.code === 3 ? "阴" : d.code >= 95 ? "雷雨" : d.code >= 71 && d.code <= 77 ? "雪" : "雨"
+  const cond = d.code === 0 ? "晴" : d.code <= 2 ? "多云" : d.code === 3 ? "阴" : d.code === 45 || d.code === 48 ? "雾" : d.code >= 95 ? "雷雨" : (d.code >= 71 && d.code <= 77) || d.code === 85 || d.code === 86 ? "雪" : "雨"
 
   if (!small) {
     return (
