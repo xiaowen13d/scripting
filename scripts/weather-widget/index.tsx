@@ -28,7 +28,7 @@ import {
 import { KEYS } from "./lib/keys";
 import { MapStyle } from "./lib/map";
 import { StreetMap } from "./lib/streetLayer";
-import { loadVectorMap, readCached } from "./lib/vectorMap";
+import { cleanupLegacyMapCache, loadVectorMap, readCached } from "./lib/vectorMap";
 import {
   DEFAULT_EMOJI,
   DEFAULT_NAME,
@@ -798,6 +798,8 @@ function SettingsView() {
 }
 
 async function main() {
+  // 旧版位图底图遗留的 PNG 缓存（十几 MB）和失效 Storage 键，启动时顺手清一次
+  cleanupLegacyMapCache();
   await Navigation.present({ element: <SettingsView /> });
   Script.exit();
 }

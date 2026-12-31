@@ -29,7 +29,7 @@ import {
 } from "./lib/core";
 import { MapStyle } from "./lib/map";
 import { StreetMap } from "./lib/streetLayer";
-import { VectorMapData, loadVectorMap, readCached } from "./lib/vectorMap";
+import { VectorMapData, loadVectorMap, mapRadius, readCached } from "./lib/vectorMap";
 import { WeatherIcon, iconKindFor } from "./lib/weatherIcon";
 import type { IconKind } from "./lib/weatherIcon";
 
@@ -826,8 +826,9 @@ async function run() {
   const data = await collectData();
   const layout = getLayout(Widget.family, !!data.rain);
   layout.mpp /= data.settings.zoom;
-  // 矢量地图按当前定位取数并缓存；离线时退回上一次缓存，再不行才用内置示意图。
-  // 小组件扩展的运行时间有限，地图最多等待 7 秒，超时先用缓存 / 示意图呈现，后台继续下载并缓存。
+  // 矢量地图按当前定位取数并缓存；同一网格内 12 小时直接用缓存。
+  // 需要新拉 Overpass 时最多等 3.5 秒，超时先用缓存 / 示意图呈现（present 之后扩展上下文即结束，不会再写缓存）。
+  // 抓取半径按「370×100、4 m/pt」统一计算，覆盖所有尺寸，避免小号 / 中号互相让缓存失效。
   const vector = data.point
     ? await Promise.race([
         loadVectorMap(
@@ -836,15 +837,18 @@ async function run() {
           layout.widgetW,
           layout.front.mapH,
           false,
-          layout.mpp
+          layout.mpp,
+          mapRadius(370, 100, 4 / data.settings.zoom)
         ),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000)),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
       ])
     : null;
 
+  // 15 分钟刷新一次：5 分钟的请求频率（288 次/天）远超 WidgetKit 的每日刷新预算，
+  // 用一段时间后会被系统降频，导致内容长时间不更新。
   Widget.present(<WidgetView data={data} layout={layout} vector={vector ?? (data.point ? readCached() : null)} />, {
     policy: "after",
-    date: new Date(Date.now() + 5 * 60 * 1000),
+    date: new Date(Date.now() + 15 * 60 * 1000),
   });
 }
 

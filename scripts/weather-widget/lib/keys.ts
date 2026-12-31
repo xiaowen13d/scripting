@@ -13,22 +13,11 @@ export const KEYS = {
   place: "cache.place",
   location: "cache.location",
   geocodeAt: "cache.geocodeAt",
-  mapKeyPrefix: "cache.mapKey.",
-  mapSource: "cache.mapSource",
   streets: "map.streets",
   zoom: "map.zoom",
   mapStyle: "map.style",
-  /** 当前 Scripting 版本是否支持给地图快照指定样式（true / false），未探测过时不存 */
-  mapKitStyle: "cache.mapKitStyle",
-  /** 快照的 scale = 3 参数是否生效（true / false），未探测过时不存 */
-  mapScaleOk: "cache.mapScaleOk",
-  mapFetchedAt: "cache.mapFetchedAt",
-  mapLightPath: "cache.mapLightPath",
-  mapDarkPath: "cache.mapDarkPath",
   /** 矢量地图缓存元信息（网格单元 / 文件路径 / 抓取时间） */
   vectorMap: "cache.vectorMap",
-  /** Mapbox 访问令牌（可选，填了才启用 Mapbox 地图；留空则用 Esri 底图） */
-  mapboxToken: "mapbox.token",
-  /** Mapbox 样式（默认 mapbox/light-v11；可填自定义 username/styleid 以关闭地名标注） */
-  mapboxStyle: "mapbox.style",
+  /** 最近一次 Overpass 抓取失败的时间（失败后退避，避免每轮都去撞超时） */
+  vectorMapFail: "cache.vectorMapFailAt",
 } as const;

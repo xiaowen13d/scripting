@@ -46,6 +46,8 @@ const OVERPASS_ENDPOINTS = [
 
 /** 道路几乎不变：同一网格内 12 小时不重复拉取 */
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+/** Overpass 失败后的退避时间：这段时间内不再重试，直接用旧缓存 */
+const FAIL_BACKOFF_MS = 10 * 60 * 1000;
 /** 缓存网格约 300 m */
 const CELL_DEG = 0.003;
 /** 数据版本：查询规则变化时递增，旧缓存自动失效 */
@@ -90,6 +92,51 @@ function writeCache(data: VectorMapData, cell: string, radius: number) {
     Storage.set(KEYS.vectorMap, { cell, path: cachePath(), fetchedAt: Date.now(), radius } as CacheMeta);
   } catch (e: any) {
     console.log("vector map cache failed:", e?.message ?? e);
+  }
+}
+
+/** 旧版位图底图（MapKit 快照 / Mapbox / Esri）遗留的 Storage 键，升级时清掉 */
+const LEGACY_STORAGE_KEYS = [
+  "cache.mapSource",
+  "cache.mapFetchedAt",
+  "cache.mapLightPath",
+  "cache.mapDarkPath",
+  "cache.mapKitStyle",
+  "cache.mapScaleOk",
+  "mapbox.token",
+  "mapbox.style",
+];
+
+/**
+ * 清理旧版底图留下的缓存：weather-map-cache 目录里除 vector-map.json 外的旧 PNG 快照（十几 MB），
+ * 以及 cache.mapKey.* 等失效 Storage 键。可在 App 启动或手动刷新地图时调用。
+ */
+export function cleanupLegacyMapCache(): void {
+  try {
+    const dir = cacheDir();
+    if (FileManager.existsSync(dir)) {
+      for (const p of FileManager.readDirectorySync(dir)) {
+        const name = p.split("/").pop() ?? p;
+        if (name !== "vector-map.json") {
+          try {
+            FileManager.removeSync(p);
+          } catch (e) {
+            // 单个文件删不掉不影响其余清理
+          }
+        }
+      }
+    }
+  } catch (e: any) {
+    console.log("legacy map cache cleanup failed:", e?.message ?? e);
+  }
+  try {
+    for (const key of Storage.keys()) {
+      if (key.startsWith("cache.mapKey.") || LEGACY_STORAGE_KEYS.includes(key)) {
+        Storage.remove(key);
+      }
+    }
+  } catch (e: any) {
+    console.log("legacy map storage cleanup failed:", e?.message ?? e);
   }
 }
 
@@ -219,6 +266,7 @@ async function fetchOverpass(lat: number, lon: number, radius: number): Promise<
 /**
  * 取当前定位周边的矢量数据：同一网格内且未过期时直接用缓存；
  * 拉取失败时退回上一次缓存（离线也能显示地图）。
+ * radius > 0 时按传入的半径抓取（用于统一覆盖所有尺寸的视口）；否则按当前视口计算。
  */
 export async function loadVectorMap(
   lat: number,
@@ -226,23 +274,30 @@ export async function loadVectorMap(
   width: number,
   height: number,
   force = false,
-  mpp = METERS_PER_POINT
+  mpp = METERS_PER_POINT,
+  radius = 0
 ): Promise<VectorMapData | null> {
   const cell = cellKey(lat, lon);
   const meta = Storage.get<CacheMeta>(KEYS.vectorMap);
   const cached = readCached();
-  const needed = mapRadius(width, height, mpp);
-  // 缓存里的数据范围要足够覆盖当前视口（不同尺寸的小组件缩放不同）
-  const freshEnough = cached && meta?.cell === cell && (meta.radius ?? 0) >= needed * 0.95 && Date.now() - meta.fetchedAt < CACHE_TTL_MS;
-  if (!force && freshEnough) {
+  // 缓存有效性只看网格与 TTL：不同尺寸 / 缩放的视口大小不同，不再用半径让缓存互相失效
+  if (!force && cached && meta?.cell === cell && Date.now() - (meta.fetchedAt ?? 0) < CACHE_TTL_MS) {
+    return cached;
+  }
+  // Overpass 刚失败过：退避期内不再重试，先继续用旧缓存，避免每轮刷新都撞超时
+  const lastFail = Storage.get<number>(KEYS.vectorMapFail) ?? 0;
+  if (!force && cached && Date.now() - lastFail < FAIL_BACKOFF_MS) {
     return cached;
   }
 
+  const needed = radius > 0 ? Math.round(radius) : mapRadius(width, height, mpp);
   const fresh = await fetchOverpass(lat, lon, needed);
   if (fresh) {
+    Storage.remove(KEYS.vectorMapFail);
     writeCache(fresh, cell, needed);
     return fresh;
   }
+  Storage.set(KEYS.vectorMapFail, Date.now());
   return force ? null : cached;
 }
 

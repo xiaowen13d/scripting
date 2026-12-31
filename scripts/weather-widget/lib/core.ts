@@ -131,11 +131,31 @@ export function loadSettings(): Settings {
 // 位置
 // ============================================================================
 
+/** 给任意 Promise 加超时：超时 reject，调用方统一走缓存回退 */
+function withTimeout<T>(promise: Promise<T>, ms: number, label = "请求超时"): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(label)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 export async function locate(force = false): Promise<{ point: GeoPoint | null; fromCache: boolean }> {
   try {
-    const info = force
-      ? await Location.requestCurrent({ forceRequest: true })
-      : await Location.requestCurrent();
+    // 小组件扩展运行时间有限，定位最多等 2.5 秒，超时就用上次缓存的位置
+    const info = await withTimeout(
+      force ? Location.requestCurrent({ forceRequest: true }) : Location.requestCurrent(),
+      2500,
+      "定位超时"
+    );
 
     if (info && typeof info.latitude === "number" && typeof info.longitude === "number") {
       const point: GeoPoint = {
@@ -184,11 +204,15 @@ export async function resolvePlace(latitude: number, longitude: number): Promise
   Storage.set(KEYS.geocodeAt, Date.now());
 
   try {
-    const list = await Location.reverseGeocode({
-      latitude,
-      longitude,
-      locale: "zh_CN",
-    });
+    const list = await withTimeout(
+      Location.reverseGeocode({
+        latitude,
+        longitude,
+        locale: "zh_CN",
+      }),
+      2000,
+      "地名反查超时"
+    );
     const p = list && list[0];
     const parts = [p?.locality, p?.subLocality].filter((v): v is string => !!v);
     let name = parts.join(" ");
@@ -211,14 +235,14 @@ export async function fetchWeather(token: string, latitude: number, longitude: n
   let json: any;
   try {
     const response = await fetch(`${base}/weather?alert=true&hourlysteps=24&dailysteps=1`, {
-      timeout: 8,
+      timeout: 4,
     });
     if (!response.ok) throw new Error(`彩云接口返回 ${response.status}`);
     json = await response.json();
     if (!json?.result?.realtime) throw new Error(json?.error || "彩云返回数据异常");
   } catch (e: any) {
     // 综合接口不可用时退回实况接口
-    const response = await fetch(`${base}/realtime?alert=true`, { timeout: 8 });
+    const response = await fetch(`${base}/realtime?alert=true`, { timeout: 3 });
     if (!response.ok) throw new Error(`彩云接口返回 ${response.status}`);
     json = await response.json();
     if (!json?.result?.realtime) throw new Error(json?.error || "彩云返回数据异常");
@@ -1036,6 +1060,7 @@ export async function collectData(options?: {
   forceLocation?: boolean;
   forceWeather?: boolean;
 }): Promise<Collected> {
+  const startedAt = Date.now();
   const settings = loadSettings();
   const located = await locate(!!options?.forceLocation);
   const point = located.point;
@@ -1057,7 +1082,12 @@ export async function collectData(options?: {
         return { fresh: null, error: "" };
       }
       try {
-        const fresh = await fetchWeatherBySource(settings, point.latitude, point.longitude);
+        // 天气请求总时限 6 秒，超时就先用缓存里的实况，避免拖住小组件渲染
+        const fresh = await withTimeout(
+          fetchWeatherBySource(settings, point.latitude, point.longitude),
+          6000,
+          "天气请求超时"
+        );
         Storage.set(KEYS.weather, fresh);
         return { fresh, error: "" };
       } catch (e: any) {
@@ -1074,14 +1104,29 @@ export async function collectData(options?: {
     weatherError = weatherResult.error;
 
     // 只用本次定位对应的地名补查，不能拿默认北京或旧定位匹配。
-    if (weather && !weatherError && settings.source === "caiyun" && !weather.alertTitle) {
+    // 预警只是补充信息：前面耗时已较多时直接跳过，查询也给 2 秒上限。
+    if (
+      weather &&
+      !weatherError &&
+      settings.source === "caiyun" &&
+      !weather.alertTitle &&
+      Date.now() - startedAt < 4500
+    ) {
       const geo = Storage.get<PlaceCache>(KEYS.place);
       const key = `${point.latitude.toFixed(2)},${point.longitude.toFixed(2)}`;
       const code = geo?.key === key ? chinaCityCodeForName(geo.name.split(" ")[0]) : null;
       if (code) {
-        const text = await fetchChinaText(`https://d1.weather.com.cn/dingzhi/${code}.html`, 3);
-        const title = chinaAlertTitle(text, code);
-        if (title) weather = { ...weather, alertTitle: title, alertCode: null };
+        try {
+          const text = await withTimeout(
+            fetchChinaText(`https://d1.weather.com.cn/dingzhi/${code}.html`, 3),
+            2000,
+            "预警查询超时"
+          );
+          const title = chinaAlertTitle(text, code);
+          if (title) weather = { ...weather, alertTitle: title, alertCode: null };
+        } catch (e) {
+          // 预警查询超时或失败时忽略，不影响主天气
+        }
       }
     }
   } else {
