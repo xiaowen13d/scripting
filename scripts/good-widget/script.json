@@ -1,21 +1,36 @@
 {
-  "author": {
-    "github": "xiaowen13d",
-    "name": "xiaowen13d"
+  "name" : "GoodWidget",
+  "remoteDefinitionId" : null,
+  "author" : {
+    "homepage" : null,
+    "email" : null,
+    "name" : "xiaowen13d"
   },
-  "color": "rgba(14, 90, 110, 1)",
-  "description": "Good greeting, weather / temp range / time pills, weekday, battery. Medium and small.",
-  "entry": "index.tsx",
-  "icon": "cloud.moon.fill",
-  "localizedDescriptions": {
-    "en": "Good greeting with weather, temperature range and time pills, weekday and battery. Location + Open-Meteo, no key needed. Medium and small.",
-    "zh": "Good 问候 + 三根竖条（当前天气、最高/最低温、时间）+ 星期日期 + 电量胶囊。定位 + Open-Meteo 免 Key，中号与小号。"
+  "intentInputTypes" : [
+
+  ],
+  "remoteResource" : {
+    "url" : "https:\/\/github.com\/xiaowen13d\/scripting\/tree\/main\/scripts\/good-widget",
+    "hash" : "a08b7d9d8058060191af3ddfc356d9c8",
+    "autoUpdateInterval" : 3600
   },
-  "localizedNames": {
-    "en": "Good Widget",
-    "zh": "Good 小组件"
+  "icon" : "cloud.moon.fill",
+  "runInApp" : false,
+  "version" : "1.4.17",
+  "permissions" : null,
+  "entry" : "index.tsx",
+  "iconImage" : null,
+  "color" : "rgba(14, 90, 110, 1)",
+  "contributors" : [
+
+  ],
+  "localizedNames" : {
+    "zh" : "Good 小组件",
+    "en" : "Good Widget"
   },
-  "name": "GoodWidget",
-  "permissions": [],
-  "version": "1.4.11"
+  "description" : "Good greeting, weather \/ temp range \/ time pills, weekday, battery. Medium and small.",
+  "localizedDescriptions" : {
+    "en" : "Good greeting with weather, temperature range and time pills, weekday and battery. Location + Open-Meteo, no key needed. Medium and small.",
+    "zh" : "Good 问候 + 三根竖条（当前天气、最高\/最低温、时间）+ 星期日期 + 电量胶囊。定位 + Open-Meteo 免 Key，中号与小号。"
+  }
 }
