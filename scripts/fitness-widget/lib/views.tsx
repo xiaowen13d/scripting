@@ -370,8 +370,15 @@ function drawTrend(ctx: any, size: any, data: FitnessData): void {
 
     const above = point.y - dotRadius - labelSize * 0.72
     const below = point.y + dotRadius + labelSize * 0.82
+    // 标签必须整块留在画布内，否则会被 Canvas 裁掉（局部低点放下方时最容易越界）
+    const minY = labelSize * 0.55
+    const maxY = height - labelSize * 0.45
+    const clampY = (yy: number) => Math.min(Math.max(yy, minY), maxY)
+
     let y = isLocalMin ? below : above
-    if (y < labelSize * 0.55) y = below
+    if (y > maxY) y = above
+    if (y < minY) y = below
+    y = clampY(y)
 
     const makeRect = (yy: number) => ({
       x0: x - textWidth / 2 - 1,
@@ -382,9 +389,9 @@ function drawTrend(ctx: any, size: any, data: FitnessData): void {
 
     let rect = makeRect(y)
     if (collides(rect)) {
-      const altY = y === above ? below : above
+      const altY = clampY(y === below ? above : below)
       const altRect = makeRect(altY)
-      if (collides(altRect) || altY > height) return
+      if (collides(altRect) || Math.abs(altY - y) < 0.5) return
       y = altY
       rect = altRect
     }
@@ -596,7 +603,7 @@ export function FitnessWidget(props: { data: FitnessData; source?: DataSource })
   const metrics: MetricConfig[] = [
     { icon: "right", label: "今日步数", color: COLORS.step, value: formatInt(today?.steps ?? 0), unit: "步" },
     { icon: "double", label: "步行距离", color: COLORS.distance, value: distance.value, unit: distance.unit },
-    { icon: "up", label: "已爬楼层", color: COLORS.flights, value: formatInt(today?.flights ?? 0), unit: "层级" },
+    { icon: "up", label: "已爬楼层", color: COLORS.flights, value: formatInt(today?.flights ?? 0), unit: "层" },
   ]
 
   return (
