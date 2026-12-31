@@ -37,6 +37,15 @@
         "widget",
         "clock"
       ]
+    },
+    {
+      "slug": "glass-widget",
+      "path": "scripts/glass-widget",
+      "tags": [
+        "widget",
+        "clock",
+        "storage"
+      ]
     }
   ]
 }

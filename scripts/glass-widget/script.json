@@ -1,0 +1,27 @@
+{
+  "color" : "rgba(110, 120, 130, 1)",
+  "icon" : "rectangle.on.rectangle.angled",
+  "version" : "1.1.0",
+  "entry" : "index.tsx",
+  "author" : {
+    "name" : "xiaowen13d",
+    "github" : "xiaowen13d"
+  },
+  "localizedNames" : {
+    "zh" : "透明小组件",
+    "en" : "Glass Widget"
+  },
+  "name" : "GlassWidget",
+  "description" : "Transparent glass widget: period, time, storage bar, weather and battery capsule. Medium and small.",
+  "permissions" : [
+    "pythonExecution"
+  ],
+  "localizedDescriptions" : {
+    "en" : "Transparent glass widget with time, real internal storage usage bar (auto read), weather, city and battery capsule. Use Transparent or Blur Background widget type. Location + Open-Meteo, no key needed.",
+    "zh" : "透明毛玻璃小组件：时段 + 大时间 + 手机内部存储用量条（自动读取剩余容量）+ 绿色胶囊（温度\/天气\/城市\/电量）。添加时选 Transparent 或 Blur Background 类型。定位 + Open-Meteo 免 Key，中号与小号。"
+  },
+  "remoteResource" : {
+    "url" : "https:\/\/github.com\/xiaowen13d\/scripting\/tree\/main\/scripts\/glass-widget",
+    "autoUpdateInterval" : 3600
+  }
+}
