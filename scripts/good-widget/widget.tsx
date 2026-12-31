@@ -14,6 +14,7 @@ import {
   ZStack,
   fetch,
 } from "scripting"
+import { autoScanConnect, isAppleProximityPair, parseAirPodsAdv, readGenericBattery } from "./ble"
 
 type Data = {
   temp: number | null
@@ -122,84 +123,97 @@ async function loadData(): Promise<Data> {
 
 
 
-// 通用蓝牙耳机：标准 Battery Service (0x180F / 0x2A19)
-// 覆盖小米/Redmi、华为/荣耀、OPPO/一加、vivo、索尼、Bose、JBL、漫步者、QCY、倍思等
-// 支持标准电量服务的型号；私有协议（部分华为/小米双耳分开显示）只能读到整机电量。
-async function readGenericBatteryInner(BCM: any, p: any): Promise<number | null> {
-  try {
-    const conn = BCM.connect ? await BCM.connect(p) : p?.connect ? await p.connect() : null
-    const target = conn ?? p
-    const services = target?.discoverServices ? await target.discoverServices(["180F"]) : target?.services
-    const svc = Array.isArray(services) ? services.find((x: any) => String(x?.uuid ?? x?.identifier ?? "").toUpperCase().includes("180F")) : null
-    const chars = svc?.discoverCharacteristics ? await svc.discoverCharacteristics(["2A19"]) : svc?.characteristics
-    const ch = Array.isArray(chars) ? chars.find((x: any) => String(x?.uuid ?? x?.identifier ?? "").toUpperCase().includes("2A19")) : null
-    const val = ch?.readValue ? await ch.readValue() : ch?.value
-    const bytes: number[] = val?.toIntArray?.() ?? (Array.isArray(val) ? val : [])
-    try { BCM.disconnect?.(p) } catch {}
-    return bytes.length && bytes[0] >= 0 && bytes[0] <= 100 ? bytes[0] : null
-  } catch { return null }
-}
-
-// 连接/发现服务/读电量任一步挂住都不能拖死整轮扫描：4 秒超时就断开、换下一台
-async function readGenericBattery(BCM: any, p: any): Promise<number | null> {
-  let timer: any = null
-  try {
-    return await Promise.race([
-      readGenericBatteryInner(BCM, p),
-      new Promise<null>((r) => { timer = setTimeout(() => { try { BCM.disconnect?.(p) } catch {}; r(null) }, 4000) }),
-    ])
-  } catch { return null } finally { if (timer) clearTimeout(timer) }
-}
-
+// 小组件每次刷新自动扫描连接：已绑定就只刷新已绑定的耳机/手表（绝不改绑）；
+// 还没绑定过就自动扫一轮候选并绑定，不需要在 App 里手动点扫描。
 async function autoScanBuds(): Promise<void> {
   const BCM = (globalThis as any).BluetoothCentralManager
   if (!BCM) return
+  const budsId = Storage.get<string>("good-widget.buds-id.v1")
+  const watchId = Storage.get<string>("good-widget.watch-id.v1")
+  if (!budsId && !watchId) {
+    await autoScanConnect(BCM, { scanMs: 3000, maxCandidates: 2, perTimeout: 7000, reload: false })
+    return
+  }
   await new Promise<void>((resolve) => {
     let done = false
     let busy = false
+    let seenBuds = false
+    let seenWatch = false
     const finish = () => {
       if (done) return
       done = true
       try { BCM.stopScan().catch(() => {}) } catch {}
+      // 这轮刷新没看到已绑定的设备 → 记已断开（比上次成功读数新，界面会显示 --%）
+      try {
+        if (budsId && !seenBuds) Storage.set("good-widget.buds-miss.v1", Date.now())
+        if (watchId && !seenWatch) Storage.set("good-widget.watch-miss.v1", Date.now())
+      } catch {}
       resolve()
     }
-    // 读电量本身有 4 秒超时，3 秒窗口到点时若正在读，延长一轮等结果，
-    // 否则绑定的通用耳机（如森海）连上了、电量也被 done 丢掉。
+    // 读电量有 6 秒超时，3 秒窗口到点时若正在读，延长一轮等结果
     let extended = false
     const tick = () => {
-      if (busy && !extended) { extended = true; setTimeout(tick, 4500); return }
+      if (busy && !extended) { extended = true; setTimeout(tick, 9500); return }
       finish()
     }
     setTimeout(tick, 3000)
     try {
-      BCM.startScan(async (p: any, adv: any) => {
+      const onDiscover = async (p: any, adv: any) => {
         try {
-          const ownId = Storage.get<string>("good-widget.buds-id.v1")
-          const pid = p?.identifier ?? p?.id ?? p?.uuid
-          // 已绑定就只认绑定那副：读不到 id 的广播也跳过，绝不在小组件里改绑
-          if (ownId && (!pid || String(pid) !== ownId)) return
+          if (busy || done) return
+          const pid = String(p?.identifier ?? p?.id ?? p?.uuid ?? "")
+          if (!pid) return
+          const matchBuds = !!budsId && pid === budsId
+          const matchWatch = !!watchId && pid === watchId
+          if (!matchBuds && !matchWatch) return
           const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
-          if (bytes.length < 10 || bytes[0] !== 0x4c || bytes[1] !== 0x00 || bytes[2] !== 0x07) {
-          // 未绑定时小组件不主动连通用设备（绑定只在 App 内手动扫描时做）
-          if (!ownId || busy || done) return
+
+          // AirPods 走近距配对广播，直接解析
+          if (matchBuds && isAppleProximityPair(bytes)) {
+            const parsed = parseAirPodsAdv(bytes)
+            if (!parsed) return
+            Storage.set(BUDS_KEY, { ...parsed, at: Date.now() })
+            Storage.remove("good-widget.buds-miss.v1")
+            seenBuds = true
+            finish()
+            return
+          }
+
+          // 通用设备：连上读标准 180F/2A19 或 sanag FAA0
           busy = true
-          const gp = await readGenericBattery(BCM, p)
+          const gp = await readGenericBattery(BCM, p, 9000)
           busy = false
           if (gp == null || done) return
-          Storage.set("good-widget.buds.v1", { left: gp, right: gp, case: null, at: Date.now() })
+          if (matchWatch) {
+            const pct = gp.left ?? gp.right ?? gp.case
+            if (pct == null) return
+            Storage.set("good-widget.watch.v1", pct)
+            Storage.set("good-widget.watch-at.v1", Date.now())
+            Storage.remove("good-widget.watch-miss.v1")
+            seenWatch = true
+          } else {
+            Storage.set(BUDS_KEY, { left: gp.left, right: gp.right, case: gp.case, at: Date.now() })
+            Storage.remove("good-widget.buds-miss.v1")
+            seenBuds = true
+          }
           finish()
-          return
+        } catch { busy = false }
+      }
+      const begin = async (retry = true): Promise<void> => {
+        try { await BCM.stopScan() } catch {}
+        try {
+          await BCM.startScan(onDiscover, { allowDuplicates: true })
+        } catch {
+          if (retry) {
+            try { await BCM.stopScan() } catch {}
+            await new Promise<void>((r) => { setTimeout(() => r(), 300) })
+            await begin(false)
+            return
+          }
+          finish()
         }
-          if (!ownId) return
-          const nib = (v: number) => (v >= 0 && v <= 10 ? v * 10 : null)
-          const right = nib(bytes[8] >> 4)
-          const left = nib(bytes[8] & 0x0f)
-          const casePct = nib(bytes[9] >> 4)
-          if (left == null && right == null && casePct == null) return
-          Storage.set(BUDS_KEY, { left, right, case: casePct, at: Date.now() })
-          finish()
-        } catch {}
-      }, { allowDuplicates: true }).catch(() => finish())
+      }
+      begin().catch(() => finish())
     } catch { finish() }
   })
 }
@@ -399,13 +413,28 @@ function View({ d, small }: { d: Data; small: boolean }) {
         ? cachedBatt
         : null
   const budsRaw = Storage.get<any>(BUDS_KEY)
-  const buds = budsRaw && typeof budsRaw.at === "number" && Date.now() - budsRaw.at < 12 * 3600 * 1000 ? budsRaw : null
+  const budsMissAt = Storage.get<number>("good-widget.buds-miss.v1")
+  const buds =
+    budsRaw &&
+    typeof budsRaw.at === "number" &&
+    Date.now() - budsRaw.at < 12 * 3600 * 1000 &&
+    !(typeof budsMissAt === "number" && budsMissAt > budsRaw.at)
+      ? budsRaw
+      : null
   const budsPct = buds
     ? Math.min(...[buds.left, buds.right].filter((v: any) => typeof v === "number"), 101) <= 100
       ? Math.min(...[buds.left, buds.right].filter((v: any) => typeof v === "number"))
       : null
     : null
-  const watchPct = Storage.get<number>("good-widget.watch.v1") ?? null
+  const watchRaw = Storage.get<number>("good-widget.watch.v1")
+  const watchAt = Storage.get<number>("good-widget.watch-at.v1")
+  const watchMissAt = Storage.get<number>("good-widget.watch-miss.v1")
+  const watchPct =
+    typeof watchRaw === "number" &&
+    (typeof watchAt !== "number" || Date.now() - watchAt < 12 * 3600 * 1000) &&
+    !(typeof watchAt === "number" && typeof watchMissAt === "number" && watchMissAt > watchAt)
+      ? watchRaw
+      : null
   const budsText = buds
     ? `耳机 ${buds.left ?? "--"}/${buds.right ?? "--"}%${buds.case != null ? ` 盒${buds.case}%` : ""}`
     : "耳机 --%"
@@ -567,7 +596,7 @@ async function run() {
   const [, d] = await Promise.all([autoScanBuds(), loadData()])
   Widget.present(<View d={d} small={Widget.family === "systemSmall"} />, {
     policy: "after",
-    date: new Date(Date.now() + 15 * 60 * 1000),
+    date: new Date(Date.now() + 5 * 60 * 1000),
   })
 }
 
