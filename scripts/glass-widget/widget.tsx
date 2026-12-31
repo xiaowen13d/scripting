@@ -2,33 +2,31 @@
 // 时段 + 大时间 + 存储用量条 + 绿色电量胶囊（温度/天气/城市/充电状态/电量）
 // 透明：添加小组件时选 Scripting 的 Transparent Background 或 Blur Background 类型，
 // 系统绘制背景、widgetBackground 会被自动跳过；普通类型则显示半透明灰玻璃底。
-// 数据：定位 + Open-Meteo（免 Key）+ 反查城市；失败用缓存，再不行显示 --。
-// 存储容量：主 App（index.tsx）用 Python statvfs 读真实容量后写入 Storage，这里读缓存；
-// 小组件扩展跑不了 Python。没缓存时再试 Device 属性，最后用手填值。
+// 数据：定位 + 可选数据源（Open-Meteo / 中国天气 / 彩云，在 App 里切换）+ 反查城市；失败用缓存。
+// 交互：点天气区域（温度/天气/城市/图标）打开 App 里的天气详情页；点其他位置（时段/时间/存储条/电量）刷新小组件。
+// 存储容量：主 App（index.tsx）用 NSURL 的 volume 资源值（与系统设置同口径，含可清除空间）读真实容量后
+// 写入 Storage，这里读缓存；小组件扩展不保证能用 ObjC 桥。没缓存时再试 Device 属性，最后用手填值。
 // 只用小组件扩展安全视图：不用 UIGlass / gradient()。
 import {
+  Button,
   Canvas,
   HStack,
   Image,
+  Link,
   RoundedRectangle,
+  Script,
   Spacer,
   Text,
   VStack,
   Widget,
   ZStack,
-  fetch,
 } from "scripting"
+import { RefreshGlassWidget } from "./app_intents"
+import { loadCurrent, skyInfo } from "./lib/weather"
+import type { CurrentWeather } from "./lib/weather"
 
-type Data = {
-  temp: number | null
-  code: number
-  isDay: boolean
-  city: string
-  updatedAt: number
-}
+type Data = CurrentWeather
 
-const CACHE_KEY = "glass-widget.weather.v1"
-const LOC_KEY = "glass-widget.location.v1"
 const BATT_KEY = "glass-widget.battery.v1"
 const STORAGE_KEY = "glass-widget.storage.v1"
 
@@ -36,28 +34,6 @@ const INK = "#FFFFFF"
 const INK2 = "rgba(255,255,255,0.78)"
 const YELLOW = "#FFCC00"
 const GREEN = "#62D68B"
-
-function iconFor(code: number, isDay: boolean): string {
-  if (code === 0) return isDay ? "sun.max.fill" : "moon.fill"
-  if (code <= 2) return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
-  if (code === 3) return "cloud.fill"
-  if (code === 45 || code === 48) return "cloud.fog.fill"
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "cloud.snow.fill"
-  if (code >= 95) return "cloud.bolt.rain.fill"
-  return "cloud.rain.fill"
-}
-
-function condText(code: number): string {
-  if (code === 0) return "晴"
-  if (code === 1) return "晴间多云"
-  if (code === 2) return "局部多云"
-  if (code === 3) return "阴"
-  if (code === 45 || code === 48) return "雾"
-  if ([51, 53, 55, 56, 57].includes(code)) return "毛毛雨"
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "雪"
-  if (code >= 95) return "雷雨"
-  return "雨"
-}
 
 function period(h: number): string {
   if (h < 5) return "深夜"
@@ -72,48 +48,8 @@ function period(h: number): string {
 const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
 
 async function loadData(): Promise<Data> {
-  const cached = Storage.get<Data>(CACHE_KEY)
-  try {
-    let point: any = null
-    try {
-      point = await Location.requestCurrent()
-    } catch {}
-    if (!point || typeof point.latitude !== "number") {
-      point = Storage.get<any>(LOC_KEY)
-    } else {
-      Storage.set(LOC_KEY, { latitude: point.latitude, longitude: point.longitude })
-    }
-    if (!point) point = { latitude: 22.54, longitude: 114.06 }
-
-    let city = cached?.city || "深圳市"
-    try {
-      const list = await Location.reverseGeocode({
-        latitude: point.latitude,
-        longitude: point.longitude,
-        locale: "zh_CN",
-      })
-      const p: any = list && list[0]
-      if (p?.locality) city = p.locality
-    } catch {}
-
-    const url =
-      `https://api.open-meteo.com/v1/forecast?latitude=${point.latitude}&longitude=${point.longitude}` +
-      `&current=temperature_2m,weather_code,is_day&timezone=auto&forecast_days=1`
-    const resp = await fetch(url, { timeout: 8 })
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-    const j = await resp.json()
-    const data: Data = {
-      temp: Math.round(j.current.temperature_2m),
-      code: j.current.weather_code ?? 3,
-      isDay: j.current.is_day === 1,
-      city,
-      updatedAt: Date.now(),
-    }
-    Storage.set(CACHE_KEY, data)
-    return data
-  } catch {
-    return cached ?? { temp: null, code: 3, isDay: true, city: "深圳市", updatedAt: 0 }
-  }
+  // 定位 + 反向地理 + 按数据源取数 + 缓存回退都在 lib/weather 里完成
+  return loadCurrent()
 }
 
 function readBattery(): { pct: number | null; charging: boolean } {
@@ -212,6 +148,10 @@ function View({ d }: { d: Data }) {
   const battFrac = batt.pct == null ? 0 : batt.pct / 100
   const battColor = batt.pct != null && batt.pct <= 20 ? "#FF453A" : GREEN
   const capsuleH = small ? 46 : 48
+  const sky = skyInfo(d.sky)
+  const iconName = sky.icon
+  const iconColor = d.sky === "CLEAR_DAY" || d.sky === "PARTLY_CLOUDY_DAY" ? "#FFD21F" : INK
+  const detailURL = Script.createRunURLScheme(Script.name, { page: "weather" })
 
   return (
     <VStack
@@ -221,29 +161,34 @@ function View({ d }: { d: Data }) {
       frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "center" }}
       widgetBackground={"rgba(110,120,130,0.30)" as any}
     >
-      <Text font={small ? 13 : 14} fontWeight="semibold" foregroundStyle={INK}>
-        {period(now.getHours())}
-      </Text>
-      <Text font={small ? 34 : 37} fontWeight="bold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
-        {time}
-      </Text>
+      {/* 时段 / 时间 / 存储条：点击刷新小组件 */}
+      <Button intent={RefreshGlassWidget()} buttonStyle="plain" frame={{ maxWidth: "infinity" }}>
+        <VStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
+          <Text font={small ? 13 : 14} fontWeight="semibold" foregroundStyle={INK}>
+            {period(now.getHours())}
+          </Text>
+          <Text font={small ? 34 : 37} fontWeight="bold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
+            {time}
+          </Text>
 
-      {!small && (
-        <HStack alignment="center" frame={{ width: inner }}>
-          <Text font={13} fontWeight="semibold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
-            {`${storage.used} GB`}
-          </Text>
-          <Spacer />
-          <Text font={13} foregroundStyle={INK} monospacedDigit lineLimit={1}>
-            {`${now.getMonth() + 1}月${now.getDate()}日  ${WEEK[now.getDay()]}`}
-          </Text>
-          <Spacer />
-          <Text font={13} fontWeight="semibold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
-            {`${storage.free} GB`}
-          </Text>
-        </HStack>
-      )}
-      {!small && <Bar w={inner} frac={storageFrac} color={YELLOW} />}
+          {!small && (
+            <HStack alignment="center" frame={{ width: inner }}>
+              <Text font={13} fontWeight="semibold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
+                {`${storage.used} GB`}
+              </Text>
+              <Spacer />
+              <Text font={13} foregroundStyle={INK} monospacedDigit lineLimit={1}>
+                {`${now.getMonth() + 1}月${now.getDate()}日  ${WEEK[now.getDay()]}`}
+              </Text>
+              <Spacer />
+              <Text font={13} fontWeight="semibold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
+                {`${storage.free} GB`}
+              </Text>
+            </HStack>
+          )}
+          {!small && <Bar w={inner} frac={storageFrac} color={YELLOW} />}
+        </VStack>
+      </Button>
 
       <ZStack frame={{ width: inner, height: capsuleH }} alignment="leading">
         <RoundedRectangle
@@ -262,33 +207,39 @@ function View({ d }: { d: Data }) {
           padding={{ leading: small ? 12 : 14, trailing: small ? 12 : 14 }}
           frame={{ width: inner, height: capsuleH, alignment: "leading" }}
         >
-          <Text font={small ? 24 : 27} fontWeight="bold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
-            {d.temp == null ? "--°C" : `${d.temp}°C`}
-          </Text>
-          {!small && (
-            <VStack alignment="leading" spacing={1}>
-              <Text font={12} fontWeight="semibold" foregroundStyle={INK} lineLimit={1}>
-                {condText(d.code)}
+          {/* 天气区域：点击打开 App 里的天气详情页 */}
+          <Link url={detailURL}>
+            <HStack spacing={small ? 6 : 8} alignment="center">
+              <Text font={small ? 24 : 27} fontWeight="bold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
+                {d.temp == null ? "--°C" : `${d.temp}°C`}
               </Text>
-              <Text font={11} foregroundStyle={INK2} lineLimit={1}>
-                {d.city}
-              </Text>
-            </VStack>
-          )}
-          <Image
-            systemName={iconFor(d.code, d.isDay)}
-            font={small ? 20 : 22}
-            foregroundStyle={d.code <= 2 && d.isDay ? "#FFD21F" : INK}
-          />
+              {!small && (
+                <VStack alignment="leading" spacing={1}>
+                  <Text font={12} fontWeight="semibold" foregroundStyle={INK} lineLimit={1}>
+                    {d.text || sky.text}
+                  </Text>
+                  <Text font={11} foregroundStyle={INK2} lineLimit={1}>
+                    {d.city}
+                  </Text>
+                </VStack>
+              )}
+              <Image systemName={iconName} font={small ? 20 : 22} foregroundStyle={iconColor} />
+            </HStack>
+          </Link>
           <Spacer />
-          <Image
-            systemName={batt.charging ? "bolt.fill" : "bolt.slash.fill"}
-            font={small ? 18 : 20}
-            foregroundStyle={INK}
-          />
-          <Text font={small ? 24 : 27} fontWeight="bold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
-            {batt.pct == null ? "--%" : `${batt.pct}%`}
-          </Text>
+          {/* 电量区域：点击刷新小组件 */}
+          <Button intent={RefreshGlassWidget()} buttonStyle="plain">
+            <HStack spacing={small ? 4 : 6} alignment="center">
+              <Image
+                systemName={batt.charging ? "bolt.fill" : "bolt.slash.fill"}
+                font={small ? 18 : 20}
+                foregroundStyle={INK}
+              />
+              <Text font={small ? 24 : 27} fontWeight="bold" foregroundStyle={INK} monospacedDigit lineLimit={1}>
+                {batt.pct == null ? "--%" : `${batt.pct}%`}
+              </Text>
+            </HStack>
+          </Button>
         </HStack>
       </ZStack>
     </VStack>

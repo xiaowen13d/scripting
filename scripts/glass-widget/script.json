@@ -1,27 +1,27 @@
 {
-  "color" : "rgba(110, 120, 130, 1)",
-  "icon" : "rectangle.on.rectangle.angled",
-  "version" : "1.1.0",
-  "entry" : "index.tsx",
-  "author" : {
-    "name" : "xiaowen13d",
-    "github" : "xiaowen13d"
+  "color": "rgba(110, 120, 130, 1)",
+  "icon": "rectangle.on.rectangle.angled",
+  "version": "1.3.0",
+  "entry": "index.tsx",
+  "author": {
+    "name": "xiaowen13d",
+    "github": "xiaowen13d"
   },
-  "localizedNames" : {
-    "zh" : "透明小组件",
-    "en" : "Glass Widget"
+  "localizedNames": {
+    "zh": "透明小组件",
+    "en": "Glass Widget"
   },
-  "name" : "GlassWidget",
-  "description" : "Transparent glass widget: period, time, storage bar, weather and battery capsule. Medium and small.",
-  "permissions" : [
-    "pythonExecution"
+  "name": "GlassWidget",
+  "description": "Small and medium iOS widgets with time, weather and battery. Medium adds phone storage usage. Tap the weather area for rain alerts, hourly forecasts and up to 7 days of temperature ranges. Tap elsewhere to refresh. Supports Open-Meteo, China Weather and Caiyun.",
+  "permissions": [
+    "objcRuntime"
   ],
-  "localizedDescriptions" : {
-    "en" : "Transparent glass widget with time, real internal storage usage bar (auto read), weather, city and battery capsule. Use Transparent or Blur Background widget type. Location + Open-Meteo, no key needed.",
-    "zh" : "透明毛玻璃小组件：时段 + 大时间 + 手机内部存储用量条（自动读取剩余容量）+ 绿色胶囊（温度\/天气\/城市\/电量）。添加时选 Transparent 或 Blur Background 类型。定位 + Open-Meteo 免 Key，中号与小号。"
+  "localizedDescriptions": {
+    "en": "Small and medium iOS widgets with time, weather and battery. Medium adds phone storage usage. Tap the weather area for rain alerts, hourly forecasts and up to 7 days of temperature ranges. Tap elsewhere to refresh. Supports Open-Meteo, China Weather and Caiyun.",
+    "zh": "点击桌面小组件上的温度、天气图标、天气文字或城市名称，即可打开天气详情页，查看实时气温、降雨提醒、逐小时预报和最多 7 天的温度区间。点击其他区域刷新。支持透明和毛玻璃背景，小号显示时间、天气和电量，中号还显示日期和手机存储用量。默认使用免密钥的 Open-Meteo，也可切换中国天气或彩云天气。"
   },
-  "remoteResource" : {
-    "url" : "https:\/\/github.com\/xiaowen13d\/scripting\/tree\/main\/scripts\/glass-widget",
-    "autoUpdateInterval" : 3600
+  "remoteResource": {
+    "url": "https://github.com/xiaowen13d/scripting/tree/main/scripts/glass-widget",
+    "autoUpdateInterval": 3600
   }
 }

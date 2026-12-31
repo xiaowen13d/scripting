@@ -20,6 +20,20 @@ import {
   useEffect,
   useState,
 } from "scripting"
+import { getClass, objectOut } from "UIKit"
+import {
+  KEYS,
+  WEATHER_SOURCES,
+  loadCurrent,
+  loadDetail,
+  loadWeatherSettings,
+  saveWeatherSettings,
+  sourceLabel,
+  skyInfo,
+  verifyWeatherSource,
+} from "./lib/weather"
+import type { CurrentWeather, WeatherSource } from "./lib/weather"
+import { WeatherDetailPage } from "./lib/detailPage"
 
 const STORAGE_KEY = "glass-widget.storage.v1"
 const BATT_KEY = "glass-widget.battery.v1"
@@ -46,27 +60,32 @@ function readBattery(): { pct: number | null; raw: string } {
 
 const GB = 1e9
 
-// 读手机内部存储：主 App 里用内置 Python 的 os.statvfs('/') 拿数据卷总量和可用字节。
-// 实测 iOS 上 '/' 和 App 容器同属数据卷，结果一致；Shell 的 df 在 iOS 上不存在。
-// 小组件扩展跑不了 Python，所以这里读完后写进 Storage，widget.tsx 直接读缓存。
+// 读手机内部存储：用 NSURL 的 volume 资源值，和「设置 → iPhone 储存空间」同口径。
+// - NSURLVolumeTotalCapacityKey：磁盘总字节
+// - NSURLVolumeAvailableCapacityForImportantUsageKey：可用量（含可清除/可回收空间），设置页显示的可用量就是它
+// - NSURLVolumeAvailableCapacityKey：statvfs 口径的可用，不含可清除空间，会少十几 GB，仅作兜底
+// 小组件扩展不保证能用 ObjC 桥，所以读完写进 Storage，widget.tsx 读缓存。
 async function readDeviceStorage(): Promise<{ used: number; free: number; total: number; at: number } | null> {
   try {
-    const grants = await Script.requestAccess(["pythonExecution"])
-    if (!grants.includes("pythonExecution")) return null
-    const code =
-      "import os, json; s = os.statvfs('/'); " +
-      "print(json.dumps({'total': s.f_frsize * s.f_blocks, 'free': s.f_frsize * s.f_bavail}))"
-    const r = await Python.run(code, { timeout: 15 })
-    if (r.cancelled || r.timedOut || r.exitCode !== 0) return null
-    const line = r.output.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith("{")).pop()
-    if (!line) return null
-    const j = JSON.parse(line)
-    const total = Number(j.total)
-    const free = Number(j.free)
-    if (!Number.isFinite(total) || !Number.isFinite(free) || total < GB || free < 0 || free >= total) return null
+    const grants = await Script.requestAccess(["objcRuntime"])
+    if (!grants.includes("objcRuntime")) return null
+    const NSURL: any = getClass("NSURL")
+    const url: any = NSURL.send("fileURLWithPath:", "/")
+    const error = objectOut("NSError")
+    const vals: any = url.send("resourceValuesForKeys:error:", [
+      "NSURLVolumeTotalCapacityKey",
+      "NSURLVolumeAvailableCapacityForImportantUsageKey",
+      "NSURLVolumeAvailableCapacityKey",
+    ], error)
+    if (!vals) return null
+    const total = Number(vals.NSURLVolumeTotalCapacityKey)
+    const important = Number(vals.NSURLVolumeAvailableCapacityForImportantUsageKey)
+    const plain = Number(vals.NSURLVolumeAvailableCapacityKey)
+    const freeBytes = Number.isFinite(important) && important > 0 ? important : plain
+    if (!Number.isFinite(total) || total < GB || !Number.isFinite(freeBytes) || freeBytes < 0 || freeBytes >= total) return null
     return {
-      used: Math.round((total - free) / GB),
-      free: Math.round(free / GB),
+      used: Math.round((total - freeBytes) / GB),
+      free: Math.round(freeBytes / GB),
       total: Math.round(total / GB),
       at: Date.now(),
     }
@@ -126,14 +145,15 @@ function Bar({ w, frac, color, track }: { w: number; frac: number; color: string
 }
 
 // 与主屏幕小组件同构的预览卡：改存储/电量时实时跟着变
-function Preview({ used, free, battPct }: { used: number; free: number; battPct: number | null }) {
+function Preview({ used, free, battPct, weather }: { used: number; free: number; battPct: number | null; weather: CurrentWeather | null }) {
   const now = new Date()
   const h12 = now.getHours() % 12 === 0 ? 12 : now.getHours() % 12
   const time = `${h12}:${String(now.getMinutes()).padStart(2, "0")}`
   const inner = 306
   const storageFrac = used + free > 0 ? used / (used + free) : 0
   const battFrac = battPct == null ? 0 : battPct / 100
-  const cached = Storage.get<any>("glass-widget.weather.v1")
+  const sky = skyInfo(weather?.sky)
+  const sunny = weather?.sky === "CLEAR_DAY" || weather?.sky === "PARTLY_CLOUDY_DAY"
 
   return (
     <ZStack frame={{ width: inner + 32, height: 158 }}>
@@ -169,13 +189,13 @@ function Preview({ used, free, battPct }: { used: number; free: number; battPct:
           />
           <HStack spacing={8} alignment="center" padding={{ leading: 14, trailing: 14 }} frame={{ width: inner, height: 48, alignment: "leading" }}>
             <Text font={27} fontWeight="bold" foregroundStyle="#FFFFFF" monospacedDigit lineLimit={1}>
-              {cached?.temp == null ? "--°C" : `${cached.temp}°C`}
+              {weather?.temp == null ? "--°C" : `${weather.temp}°C`}
             </Text>
             <VStack alignment="leading" spacing={1}>
-              <Text font={12} fontWeight="semibold" foregroundStyle="#FFFFFF" lineLimit={1}>天气</Text>
-              <Text font={11} foregroundStyle="rgba(255,255,255,0.78)" lineLimit={1}>{cached?.city || "深圳市"}</Text>
+              <Text font={12} fontWeight="semibold" foregroundStyle="#FFFFFF" lineLimit={1}>{weather?.text || sky.text}</Text>
+              <Text font={11} foregroundStyle="rgba(255,255,255,0.78)" lineLimit={1}>{weather?.city || "深圳市"}</Text>
             </VStack>
-            <Image systemName="cloud.sun.fill" font={22} foregroundStyle="#FFD21F" />
+            <Image systemName={sky.icon} font={22} foregroundStyle={sunny ? "#FFD21F" : "#FFFFFF"} />
             <Spacer />
             <Image systemName="bolt.slash.fill" font={20} foregroundStyle="#FFFFFF" />
             <Text font={27} fontWeight="bold" foregroundStyle="#FFFFFF" monospacedDigit lineLimit={1}>
@@ -202,6 +222,48 @@ function ConfigPage() {
   )
   const [mins, setMins] = useState<number>(Storage.get<number>(REFRESH_KEY) || 15)
   const batt = readBattery()
+  const [weather, setWeather] = useState<CurrentWeather | null>(() => Storage.get<CurrentWeather>(KEYS.current) ?? null)
+  const [wxSource, setWxSource] = useState<WeatherSource>(() => loadWeatherSettings().source)
+  const [wxToken, setWxToken] = useState<string>(() => loadWeatherSettings().token)
+  const [wxCode, setWxCode] = useState<string>(() => loadWeatherSettings().cityCode)
+  const [wxStatus, setWxStatus] = useState<string>("")
+  const [wxLoading, setWxLoading] = useState<boolean>(false)
+  const [testing, setTesting] = useState<boolean>(false)
+
+  const refreshWeather = async (quiet?: boolean) => {
+    if (!quiet) setWxStatus("正在刷新天气…")
+    setWxLoading(true)
+    try {
+      const cur = await loadCurrent({ force: true, timeout: 4000 })
+      setWeather(cur)
+      if (cur.error) setWxStatus(`获取失败：${cur.error}`)
+      else setWxStatus(`${cur.city || ""} ${cur.temp == null ? "--" : `${cur.temp}°`} ${cur.text || skyInfo(cur.sky).text} · ${sourceLabel(cur.source)} · ${fmtTime(cur.updatedAt)}`)
+      Widget.reloadAll()
+    } catch (e: any) {
+      setWxStatus(`获取失败：${String(e?.message ?? e)}`)
+    }
+    setWxLoading(false)
+  }
+
+  const pickSource = (s: WeatherSource) => {
+    setWxSource(s)
+    saveWeatherSettings({ source: s })
+    setWxStatus("")
+    refreshWeather()
+  }
+
+  const testSource = async () => {
+    setTesting(true)
+    setWxStatus("正在测试连接…")
+    saveWeatherSettings({ source: wxSource, token: wxToken, cityCode: wxCode })
+    try {
+      const r = await verifyWeatherSource(loadWeatherSettings())
+      setWxStatus(r.message)
+    } catch (e: any) {
+      setWxStatus(`测试失败：${String(e?.message ?? e)}`)
+    }
+    setTesting(false)
+  }
 
   const usedN = parseFloat(used)
   const freeN = parseFloat(free)
@@ -238,6 +300,8 @@ function ConfigPage() {
 
   useEffect(() => {
     refreshStorage()
+    const cur = Storage.get<CurrentWeather>(KEYS.current)
+    if (!cur || Date.now() - (cur.updatedAt || 0) > 10 * 60 * 1000) refreshWeather(true)
   }, [])
 
   return (
@@ -248,7 +312,7 @@ function ConfigPage() {
           footer={<Text>和主屏幕上长得一样，改下面的数值这里实时变。添加小组件时选 Blur Background（毛玻璃）或 Transparent Background（全透明）类型，中号。</Text>}
         >
           <VStack alignment="center" padding={{ top: 8, bottom: 8 }}>
-            <Preview used={usedV} free={freeV} battPct={batt.pct} />
+            <Preview used={usedV} free={freeV} battPct={batt.pct} weather={weather} />
           </VStack>
           <HStack>
             <Dot color="#0a9d6c" />
@@ -264,7 +328,7 @@ function ConfigPage() {
           header={<Text>存储容量</Text>}
           footer={
             <Text>
-              主 App 用内置 Python 的 statvfs 读手机内部存储的总量和可用，已用 = 总量 − 可用（1 GB = 10 亿字节）。打开本页自动读一次，小组件用的就是这里缓存的值；读不到时可以手动填下面两个框。黄色条按已用占比走。
+              NSURL 的 volume 资源值读手机内部存储的总量和可用（与「设置 → iPhone 储存空间」同口径，可用量含可清除空间，已用 = 总量 − 可用）。打开本页自动读一次，小组件用的就是这里缓存的值；读不到时可以手动填下面两个框。黄色条按已用占比走。
             </Text>
           }
         >
@@ -314,7 +378,64 @@ function ConfigPage() {
           ))}
         </Section>
 
-        <Section header={<Text>电量与天气</Text>} footer={<Text>天气走定位 + Open-Meteo，免 Key；没授权时用深圳兜底。城市自动反查。</Text>}>
+        <Section
+          header={<Text>天气</Text>}
+          footer={<Text>点击小组件的天气位置（温度/天气/城市/图标）打开天气详情页；点小组件其他位置（时段/时间/存储条/电量）刷新小组件。小组件用的是这里缓存的实况。</Text>}
+        >
+          <HStack>
+            <Dot color={weather && weather.temp != null ? GREEN : YELLOW} />
+            <Text>当前实况</Text>
+            <Spacer />
+            <Text foregroundStyle="secondaryLabel" lineLimit={1}>
+              {weather && weather.temp != null
+                ? `${weather.city} ${weather.temp}° ${weather.text || skyInfo(weather.sky).text}`
+                : "暂无数据"}
+            </Text>
+          </HStack>
+          {wxStatus ? <Text font={13} foregroundStyle="secondaryLabel" lineLimit={2}>{wxStatus}</Text> : null}
+          <Button title={wxLoading ? "正在刷新…" : "刷新天气"} disabled={wxLoading} action={() => refreshWeather()} />
+          <Button title="查看天气详情" action={() => { Navigation.present(<WeatherDetailPage />) }} />
+        </Section>
+
+        <Section
+          header={<Text>天气数据源</Text>}
+          footer={<Text>彩云天气：在彩云开放平台申请 Token 后粘贴。中国天气：免 Key，城市代码留空时按定位城市自动匹配（收录 375 个城市），不在表里再手填 9 位代码。Open-Meteo：免 Key，按定位经纬度取数。</Text>}
+        >
+          {WEATHER_SOURCES.map((s) => (
+            <Button
+              key={s.value}
+              title={`${wxSource === s.value ? "✓ " : ""}${s.label} · ${s.hint}`}
+              action={() => pickSource(s.value)}
+            />
+          ))}
+          {wxSource === "caiyun" ? (
+            <HStack>
+              <Dot color={YELLOW} />
+              <TextField
+                title="彩云 Token"
+                prompt="粘贴彩云开放平台的 Token"
+                value={wxToken}
+                onChanged={(v: string) => { setWxToken(v); saveWeatherSettings({ token: v }) }}
+                autocorrectionDisabled={true}
+              />
+            </HStack>
+          ) : null}
+          {wxSource === "china" ? (
+            <HStack>
+              <Dot color={YELLOW} />
+              <TextField
+                title="中国天气城市代码（9 位）"
+                prompt="留空按定位自动匹配"
+                value={wxCode}
+                onChanged={(v: string) => { const c = v.replace(/\D/g, "").slice(0, 9); setWxCode(c); saveWeatherSettings({ cityCode: c }) }}
+                autocorrectionDisabled={true}
+              />
+            </HStack>
+          ) : null}
+          <Button title={testing ? "正在测试…" : "测试数据源连接"} disabled={testing} action={testSource} />
+        </Section>
+
+        <Section header={<Text>电量与刷新</Text>}>
           <HStack>
             <Dot color={GREEN} />
             <Text>手机电量</Text>
@@ -328,7 +449,7 @@ function ConfigPage() {
                 await Location.requestCurrent({ forceRequest: true })
               } catch {}
               readBattery()
-              Widget.reloadAll()
+              refreshWeather(true)
             }}
           />
           <Button title="刷新主屏幕小组件" action={() => Widget.reloadAll()} />
@@ -339,7 +460,12 @@ function ConfigPage() {
 }
 
 async function run() {
-  await Navigation.present(<ConfigPage />)
+  // 从小组件点天气区域进来时带 page=weather，直接打开天气详情页
+  if (String(Script.queryParameters?.page ?? "") === "weather") {
+    await Navigation.present(<WeatherDetailPage />)
+  } else {
+    await Navigation.present(<ConfigPage />)
+  }
   Script.exit()
 }
 
