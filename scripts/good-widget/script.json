@@ -17,7 +17,7 @@
   "icon" : "cloud.moon.fill",
   "runInApp" : false,
   "version" : "1.4.17",
-  "permissions" : null,
+  "permissions" : [],
   "entry" : "index.tsx",
   "iconImage" : null,
   "color" : "rgba(14, 90, 110, 1)",
