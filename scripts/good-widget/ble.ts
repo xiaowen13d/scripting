@@ -237,6 +237,9 @@ export async function autoScanConnect(
     let nameless = 0
     let sawWatch = false
     const candidates = new Map<string, { p: any; name: string; kind: "buds" | "watch"; rssi: number }>()
+    // 未绑定时先记下的 AirPods 广播候选：等扫满窗口、带名耳机没读到才用它，
+    // 免得附近别人的 AirPods 抢在森海等带名耳机前面把绑定顶掉。
+    let airpodsCandidate: { pid: string; parsed: AirPodsAdv } | null = null
     const finish = (ok: boolean, text: string) => {
       if (done) return
       done = true
@@ -252,15 +255,21 @@ export async function autoScanConnect(
         const name = String(adv?.localName ?? adv?.name ?? p?.name ?? "")
         const bytes: number[] = adv?.manufacturerData?.toIntArray?.() ?? []
 
-        // AirPods 近距配对广播：直接解析，不用连；解析不出（没在放歌/盒里没开盖）就跳过
+        // AirPods 近距配对广播：直接解析，不用连；解析不出（没在放歌/盒里没开盖）就跳过。
+        // 广播没有名字可核对归属：已绑定别的耳机时直接忽略、绝不改绑；
+        // 绑定的就是它才立刻采用；未绑定时先记候选，等扫满窗口再定（见下方超时处理）。
         if (isAppleProximityPair(bytes)) {
           const parsed = parseAirPodsAdv(bytes)
           if (parsed) {
-            Storage.set("good-widget.buds.v1", { ...parsed, at: Date.now() })
-            if (pid) Storage.set("good-widget.buds-id.v1", pid)
-            Storage.remove("good-widget.buds-miss.v1")
-            finish(true, `耳机（AirPods 广播）左${parsed.left ?? "--"}% 右${parsed.right ?? "--"}% 盒${parsed.case ?? "--"}%`)
-            return
+            const boundId = Storage.get<string>("good-widget.buds-id.v1")
+            if (boundId && boundId !== pid) return
+            if (boundId && boundId === pid) {
+              Storage.set("good-widget.buds.v1", { ...parsed, at: Date.now() })
+              Storage.remove("good-widget.buds-miss.v1")
+              finish(true, `耳机（AirPods 广播）左${parsed.left ?? "--"}% 右${parsed.right ?? "--"}% 盒${parsed.case ?? "--"}%`)
+              return
+            }
+            if (!airpodsCandidate) airpodsCandidate = { pid, parsed }
           }
           return
         }
@@ -336,6 +345,16 @@ export async function autoScanConnect(
           readBuds.push(`${c.name} ${detail}`)
           savedBuds = true
         }
+      }
+      // 带名耳机没读到、且本轮没出现过带名耳机候选（出现过却读失败时报诊断，
+      // 不拿匿名 AirPods 顶替），才采用先记下的 AirPods 广播候选。
+      if (!savedBuds && airpodsCandidate && !list.some((c) => c.kind === "buds")) {
+        const { pid, parsed } = airpodsCandidate
+        Storage.set("good-widget.buds.v1", { ...parsed, at: Date.now() })
+        if (pid) Storage.set("good-widget.buds-id.v1", pid)
+        Storage.remove("good-widget.buds-miss.v1")
+        readBuds.push(`AirPods 广播 左${parsed.left ?? "--"}% 右${parsed.right ?? "--"}% 盒${parsed.case ?? "--"}%`)
+        savedBuds = true
       }
       const budsBound = Storage.get<string>("good-widget.buds-id.v1")
       const watchBound = Storage.get<string>("good-widget.watch-id.v1")

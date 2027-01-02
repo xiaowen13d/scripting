@@ -1,36 +1,32 @@
 {
-  "name" : "GoodWidget",
-  "remoteDefinitionId" : null,
-  "author" : {
-    "homepage" : null,
-    "email" : null,
-    "name" : "xiaowen13d"
+  "name": "GoodWidget",
+  "remoteDefinitionId": null,
+  "author": {
+    "homepage": null,
+    "email": null,
+    "name": "xiaowen13d"
   },
-  "intentInputTypes" : [
-
-  ],
-  "remoteResource" : {
-    "url" : "https:\/\/github.com\/xiaowen13d\/scripting\/tree\/main\/scripts\/good-widget",
-    "hash" : "a08b7d9d8058060191af3ddfc356d9c8",
-    "autoUpdateInterval" : 3600
+  "intentInputTypes": [],
+  "remoteResource": {
+    "url": "https://github.com/xiaowen13d/scripting/tree/main/scripts/good-widget",
+    "hash": "a08b7d9d8058060191af3ddfc356d9c8",
+    "autoUpdateInterval": 3600
   },
-  "icon" : "cloud.moon.fill",
-  "runInApp" : false,
-  "version" : "1.4.17",
-  "permissions" : [],
-  "entry" : "index.tsx",
-  "iconImage" : null,
-  "color" : "rgba(14, 90, 110, 1)",
-  "contributors" : [
-
-  ],
-  "localizedNames" : {
-    "zh" : "Good 小组件",
-    "en" : "Good Widget"
+  "icon": "cloud.moon.fill",
+  "runInApp": false,
+  "version": "1.4.18",
+  "permissions": [],
+  "entry": "index.tsx",
+  "iconImage": null,
+  "color": "rgba(14, 90, 110, 1)",
+  "contributors": [],
+  "localizedNames": {
+    "zh": "Good 小组件",
+    "en": "Good Widget"
   },
-  "description" : "Good greeting, weather \/ temp range \/ time pills, weekday, battery. Medium and small.",
-  "localizedDescriptions" : {
-    "en" : "Good greeting with weather, temperature range and time pills, weekday and battery. Location + Open-Meteo, no key needed. Medium and small.",
-    "zh" : "Good 问候 + 三根竖条（当前天气、最高\/最低温、时间）+ 星期日期 + 电量胶囊。定位 + Open-Meteo 免 Key，中号与小号。"
+  "description": "Good greeting, weather / temp range / time pills, weekday, battery. Medium and small.",
+  "localizedDescriptions": {
+    "en": "Good greeting with weather, temperature range and time pills, weekday and battery. Location + Open-Meteo, no key needed. Medium and small.",
+    "zh": "Good 问候 + 三根竖条（当前天气、最高/最低温、时间）+ 星期日期 + 电量胶囊。定位 + Open-Meteo 免 Key，中号与小号。"
   }
 }
